@@ -17,7 +17,7 @@ The normal fix is \texttt{.contiguous()}~\cite{pytorch_contiguous_2016}. It
 makes a copy. It asks for a new tensor. It writes every value into the right
 place. Then it throws the old tensor away.
 
-\subsection{The copy is the problem}
+\subsection{The Copy is the Problem}
 
 While the copy runs, both tensors are in memory. So a tensor of $B$ bytes needs
 at least $2B$ bytes. The old one must stay until it has been read. The new one
