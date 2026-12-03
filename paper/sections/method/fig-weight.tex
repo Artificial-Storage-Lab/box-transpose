@@ -6,10 +6,11 @@
 \centering
 \input{sections/method/_generated/weight-fig.tex}%
 \caption{\capheadline{Where an edge's weight comes from.}
-Each cell carries its flat position. Shaded cells are the ones a transpose maps
-to themselves --- they are already in the right place. We skip them; a copy has
-to write them anyway. The smaller the block, the larger the share that stays
-put, so a $\modelMinMovedRows \times \modelMinMovedCols$ block is the best any
-single swap can do.}
+Each cell is labelled with its flat position. Shaded cells are those that a
+transpose maps to themselves, that is, cells already in the right place. Our
+method skips them, whereas a copy must write them anyway. The smaller the
+block, the larger the fraction that stays in place; hence, a
+$\modelMinMovedRows \times \modelMinMovedCols$ block is the best that any
+single swap can achieve.}
 \label{fig:weight}
 \end{figure}

@@ -3,13 +3,18 @@
 \section{Performance Evaluation}
 \label{sec:eval}
 
+This section first describes the experiment setup. It then presents the
+experiment results, including the cases in which the proposed method performs
+poorly, and finally analyzes and discusses the results in light of the theory
+of Section~\ref{sec:method}.
+
 \subsection{Experiment Setup}
 \label{sec:setup}
 
-We did not choose shapes by hand. Take a tensor with
-$N = \prod_{i=1}^{m} p_i^{a_i}$ values and rank $r$. Every valid shape comes
-from splitting each prime's exponent across the $r$ dimensions, so that
-$\sum_{j=1}^{r} b_{ij} = a_i$:
+The shapes used in our experiments were not chosen by hand. Consider a tensor
+with $N = \prod_{i=1}^{m} p_i^{a_i}$ values and rank $r$. Every valid shape
+arises from splitting the exponent of each prime across the $r$ dimensions,
+such that $\sum_{j=1}^{r} b_{ij} = a_i$:
 
 \begin{equation}
 s = \left( \prod_{i=1}^{m} p_i^{b_{i1}},\ \prod_{i=1}^{m} p_i^{b_{i2}},\
@@ -17,26 +22,30 @@ s = \left( \prod_{i=1}^{m} p_i^{b_{i1}},\ \prod_{i=1}^{m} p_i^{b_{i2}},\
 \label{eq:shapes}
 \end{equation}
 
-We draw from that whole set. So nobody picked the cases. We drop shapes with an
-axis of size one. Such an axis can move anywhere without touching a byte.
+We draw shapes from this entire set, so no case was selected manually.
+Appendix~\ref{app:shapes} proves that Equation~(\ref{eq:shapes}) produces
+every valid shape exactly once. Shapes containing an axis of size one are
+discarded, since such an axis can be moved anywhere without touching a byte.
 
-The main test has \resCases{} cases at ranks \resRankLo{} to \resRankHi{}.
-Every tensor has \resElements{} float32 values, which is \resTensorMB{}\,MB. We
-ran them on a \resDevice{}. Section~\ref{sec:hw} repeats a sample of them on
-\hwGPUsPhrase{}. Each shape is paired with a permutation that leaves
-a group of axes at the back alone. That is what our method is built for.
+The main experiment consists of \resCases{} cases at ranks \resRankLo{} to
+\resRankHi{}. Every tensor holds \resElements{} float32 values, which amounts
+to \resTensorMB{}\,MB, and all cases were run on a \resDevice{}.
+Section~\ref{sec:hw} repeats a sample of these cases on \hwGPUsPhrase{}. Each
+shape is paired with a permutation that leaves a group of axes at the back
+untouched, which is the situation the proposed method is designed for.
 
-We ran a second test with \hardCases{} permutations picked at random. That
-covers what our method is not built for. Section~\ref{sec:limits} reports it.
+In addition, a second experiment was conducted with \hardCases{} randomly
+chosen permutations. This experiment covers the situations the proposed method
+is not designed for, and Section~\ref{sec:limits} reports its results.
 
-We compare against PyTorch \texttt{.contiguous()}. We also compare against our
-rebuilds of the three published in-place methods.
-Section~\ref{sec:related} lists them. We time every method with CUDA events
-after one warmup run. We check every answer against
-\texttt{permute(*perm).contiguous()} before it counts.
+We compare the proposed method against PyTorch's \texttt{.contiguous()}, as
+well as against our reconstructions of the three published in-place methods
+listed in Section~\ref{sec:related}. Every method is timed with CUDA events
+after one warm-up run. Moreover, every result is checked against
+\texttt{permute(*perm).contiguous()} before it is counted.
 
-Our method finished and gave the right answer on every case in both tests. It
-turned nothing away.
+Our method completed and produced the correct result on every case in both
+experiments, and it did not reject any case.
 
 \input{sections/evaluation/tab-methods}
 
@@ -44,173 +53,192 @@ turned nothing away.
 
 \subsubsection{Against everyone}
 
-Table~\ref{tab:methods} shows all \methTabCases{} cases. We used no routing
-here. We ran our method even on the cases our own rule says to skip.
+Table~\ref{tab:methods} reports all \methTabCases{} cases. No routing was used
+in this experiment; that is, our method was run even on the cases that our own
+rule would skip.
 
-In the middle of the range we are \methTabIttpdX{}$\times$ faster than ITTPD,
+In the median case, our method is \methTabIttpdX{}$\times$ faster than ITTPD,
 \methTabGlX{}$\times$ faster than Gomez-Luna, and \methTabGvX{}$\times$ faster
-than Gustavson. Case by case, we are faster on \resWinIttpd{} of
-\resWinIttpdOf{}, on \resWinGl{} of \resWinGlOf{}, and on \resWinGv{} of
+than Gustavson. On a case-by-case basis, it is faster on \resWinIttpd{} of
+\resWinIttpdOf{} cases, on \resWinGl{} of \resWinGlOf{}, and on \resWinGv{} of
 \resWinGvOf{}.
 
-The memory column matters too. \texttt{.contiguous()} needs a second tensor
-every time. We need \resBoxAux{} bytes. Gustavson needs \resGvAuxMB{}\,MB.
-ITTPD needs none. That is real, not a mistake. On these shapes its blocks fit
-in fast on-chip memory, so it never asks for global memory. Against ITTPD we
-win on speed, not on memory. We do not claim otherwise.
+The memory column is equally important. \texttt{.contiguous()} requires a
+second tensor every time, whereas our method requires \resBoxAux{} bytes and
+Gustavson requires \resGvAuxMB{}\,MB. ITTPD requires none, and this is a
+genuine result rather than an error: on these shapes its blocks fit in fast
+on-chip memory, so it never requests global memory. Hence, against ITTPD our
+method wins on speed but not on memory, and we do not claim otherwise.
 
 \input{sections/evaluation/tab-tiers}
 
 \subsubsection{Three cases}
 \label{sec:gate}
 
-Table~\ref{tab:tiers} splits both tests by the two numbers from
-Section~\ref{sec:method}. We work out both from the shape before touching any
-data.
+Table~\ref{tab:tiers} divides both experiments according to the two
+quantities introduced in Section~\ref{sec:method}, both of which are computed
+from the shape before any data is touched.
 
-The back group is large and the swap is one small square block. Here we are
-faster than everyone, including the copy. We won \tierBeatsCases{} of
-\tierBeatsCases{} cases, at \tierBeatsX{}$\times$ in the middle of the range.
-In the main test alone, our rule fires on \gateShare{}\% of shapes and wins
-\gateWins{} of \gateCases{}. That is \gateMedianX{}$\times$ in the middle and
-\gateBestX{}$\times$ at best.
+In the first case, the back group is large and the swap is a single small
+square block. Here, our method is faster than every other method, including the
+copy. It won \tierBeatsCases{} of \tierBeatsCases{} cases, with a median
+speedup of \tierBeatsX{}$\times$. In the main experiment alone, our rule
+applies to \gateShare{}\% of the shapes and wins \gateWins{} of \gateCases{},
+which corresponds to a median speedup of \gateMedianX{}$\times$ and a best
+speedup of \gateBestX{}$\times$.
 
-The back group is large but the swap does not qualify. Here we lose to the
-copy. We are still the best in-place choice, on \tierInplaceCases{} cases.
+In the second case, the back group is large but the swap does not qualify.
+Here, our method loses to the copy; nevertheless, it remains the best in-place
+choice on \tierInplaceCases{} cases.
 
-The back group is too small. Here we are the worst. Section~\ref{sec:limits}
-covers it.
+In the third case, the back group is too small, and our method performs worst.
+Section~\ref{sec:limits} discusses this case.
 
 \input{sections/evaluation/tab-shapes}
 
 \subsubsection{Sampled shapes}
 \label{sec:shapes}
 
-The tests above lean toward the cases our method is built for. This one does
-not. We drew \shapeCases{} cases from Equation~(\ref{eq:shapes}), at
-\shapeSizes{} tensor sizes and ranks \shapeRankLo{} to \shapeRankHi{}. We
-sorted them into \shapeClasses{} classes by $D_{post}$, the length of the run
-the permutation leaves in place, and kept \shapePerClass{} in each. So the
-cases where the last axis moves get as much room as the ones we like.
-Table~\ref{tab:shapes} gives the mean of each class, with the median beside it.
+The experiments above are biased toward the cases our method is designed for,
+whereas this experiment is not. We drew \shapeCases{} cases from
+Equation~(\ref{eq:shapes}), at \shapeSizes{} tensor sizes and at ranks
+\shapeRankLo{} to \shapeRankHi{}. The cases were sorted into \shapeClasses{}
+classes by $D_{post}$, the length of the run that the permutation leaves in
+place, and \shapePerClass{} were kept in each class. In this way, the cases in
+which the last axis moves receive as much weight as the favourable ones.
+Table~\ref{tab:shapes} reports the mean of each class, with the median
+alongside it.
 
-From $D_{post} = \shapeMedLo{}$ up, our method has the lowest mean of the
-in-place methods. In the medium class it averages \shapeMedBoxMean{}\,ms,
-\shapeMedX{}$\times$ lower than \shapeMedNextName{} at \shapeMedNextMean{}\,ms.
-In the long class it averages \shapeLongBoxMean{}\,ms, \shapeLongX{}$\times$
-lower than \shapeLongNextName{} at \shapeLongNextMean{}\,ms.
+From $D_{post} = \shapeMedLo{}$ upward, our method has the lowest mean among
+the in-place methods. In the medium class, it averages \shapeMedBoxMean{}\,ms,
+which is \shapeMedX{}$\times$ lower than \shapeMedNextName{} at
+\shapeMedNextMean{}\,ms. In the long class, it averages
+\shapeLongBoxMean{}\,ms, which is \shapeLongX{}$\times$ lower than
+\shapeLongNextName{} at \shapeLongNextMean{}\,ms.
 
-The medium class needs a closer look. There, Gustavson's median is lower
-than ours, \shapeMedGvMedian{}\,ms against \shapeMedBoxMedian{}\,ms. Our mean is
-lower because we have no bad cases. Our slowest medium case took
-\shapeMedBoxMax{}\,ms. \shapeMedTailName{}'s slowest took
-\shapeMedTailMax{}\,ms. Gustavson holds a whole run in its buffer for each cycle
-it works on, so as runs grow, fewer cycles fit under the memory cap and it
-slows down. We hold nothing, so our time stays steady.
+The medium class deserves closer examination. In this class, Gustavson's
+median is lower than ours, at \shapeMedGvMedian{}\,ms compared with
+\shapeMedBoxMedian{}\,ms. Our mean is nevertheless lower because our method
+has no bad cases: our slowest medium case took \shapeMedBoxMax{}\,ms, whereas
+\shapeMedTailName{}'s slowest took \shapeMedTailMax{}\,ms. Gustavson holds an
+entire run in its buffer for each cycle it processes, so as runs grow, fewer
+cycles fit under its memory cap and it slows down. In contrast, our method
+holds nothing, so its running time remains steady.
 
-Below $D_{post} = \shapeMedLo{}$ we lose, and ITTPD has the lowest mean. That is
-the limit Section~\ref{sec:limits} describes. The copy is faster than every
-in-place method in every class. It also needs a second tensor.
+Below $D_{post} = \shapeMedLo{}$, our method loses, and ITTPD has the lowest
+mean. This is the limitation described in Section~\ref{sec:limits}. It should
+also be noted that the copy is faster than every in-place method in every
+class, although it requires a second tensor.
 
 \input{sections/evaluation/tab-hw}
 
 \subsubsection{Other GPUs}
 \label{sec:hw}
 
-One GPU is one data point. So we took \hwCases{} of the sampled cases,
-\hwNone{} none, \hwShort{} short, \hwMedium{} medium and \hwLong{} long, and
-packed them with one script that runs on any Linux machine with an NVIDIA GPU.
-The script writes down the GPU, driver, CUDA version, CPU and operating system
-before it runs anything. Then it runs every case on all five methods, measured
-the same way as Table~\ref{tab:shapes}. The extra two cases went to the classes
-where our method is weakest.
+Since a single GPU provides only one data point, we took \hwCases{} of the
+sampled cases, namely \hwNone{} none, \hwShort{} short, \hwMedium{} medium and
+\hwLong{} long, and packaged them with a single script that runs on any Linux
+machine with an NVIDIA GPU. Before running anything, the script records the
+GPU, driver, CUDA version, CPU and operating system. It then runs every case
+with all five methods, measured in the same way as in Table~\ref{tab:shapes}.
+The two additional cases were assigned to the classes in which our method is
+weakest.
 
-Table~\ref{tab:hw} shows the results from \hwGPUsPhrase{} so far. On every one,
-our method has the lowest mean of the in-place methods in the medium and long
-classes. Below that, it does not.
+Table~\ref{tab:hw} presents the results obtained so far from
+\hwGPUsPhrase{}. On every GPU, our method has the lowest mean among the
+in-place methods in the medium and long classes; below those classes, it does
+not.
 
-The mean is not the whole story. In the medium and long classes, our slowest
-case is also the fastest slowest case on every GPU. Each other method has a
-slower worst case, some many times slower. Their medians are often lower than
-ours. In the medium class, some other method has a lower median on every GPU.
-In the long class, ours is lowest on every GPU but one, the RTX PRO
-workstation card, where a typical case runs faster with ITTPD. So our lead
-comes mostly from never being slow, not from being faster on a typical case.
+However, the mean does not tell the whole story. In the medium and long
+classes, our slowest case is also the fastest slowest case on every GPU, and
+every other method has a slower worst case, some of them many times slower. On
+the other hand, their medians are often lower than ours. In the medium class,
+some other method has a lower median on every GPU. In the long class, our
+median is the lowest on every GPU but one, the RTX PRO workstation card, where
+a typical case runs faster with ITTPD. In sum, our lead comes mostly from
+never being slow, rather than from being faster on a typical case.
 
 \subsubsection{Where it falls down}
 \label{sec:limits}
 
 \paragraph*{A small back group means no speed.}
 
-Some permutations move the innermost axis. Then every way of breaking the job
-up has a swap with nothing behind it. For that swap, $D_{post}=1$.
+Some permutations move the innermost axis. In that situation, every way of
+decomposing the job contains a swap with nothing behind it, so that swap has
+$D_{post}=1$.
 
-Now each value we move is a single number on its own. The memory system reads a
-whole cache line and uses four bytes of it. There is no way to group the work.
+Each value we move is then a single number on its own. The memory system reads
+a whole cache line but uses only four bytes of it, and there is no way to
+group the work.
 
-Our second test measures this. We used \hardCases{} permutations picked at
-random. In \hardBigCases{} of them a back group survived. We were the best
-in-place method on \hardBigWins{} of those \hardBigCases{}. In the other
-\hardSmallCases{} no back group survived. We were the worst in-place method on
-every one. We took \hardSmallBoxLo{} to \hardSmallBoxHi{}\,ms. The copy took
-\hardSmallContLo{} to \hardSmallContHi{}\,ms. We were about
+Our second experiment measures this effect with \hardCases{} randomly chosen
+permutations. In \hardBigCases{} of them a back group survived, and our method
+was the best in-place method on \hardBigWins{} of those \hardBigCases{}. In
+the remaining \hardSmallCases{}, no back group survived, and our method was the
+worst in-place method on every one of them. Our method took \hardSmallBoxLo{}
+to \hardSmallBoxHi{}\,ms, while the copy took \hardSmallContLo{} to
+\hardSmallContHi{}\,ms; in other words, our method was about
 $\hardSmallSlowdown\times$ slower.
 
-We still finish. We still ask for no extra memory. But here the published
-in-place methods are several times faster than we are. A real system would send
-these cases to one of them. We have not built that. We report the gap instead
-of hiding it.
+Our method still completes, and it still requires no extra memory. In this
+regime, however, the published in-place methods are several times faster than
+ours. A practical system would route these cases to one of them; we have not
+built such a router, and we report the gap rather than hide it.
 
-Rank~2 is always in this group. A plain matrix transpose has no back axes to
-leave alone.
+Rank~2 always falls into this group, since a plain matrix transpose has no
+back axes to leave untouched.
 
 \paragraph*{More than one swap loses to the copy.}
 
-Corollary~\ref{cor:oneswap} shows a single swap always moves at least
-$\modelMinMoved$ of the tensor. So a route with two or more swaps moves at
-least as much as a copy does. We are often still the best in-place choice
-there. But we are not faster than copying. A better search would not change
-that.
+Corollary~\ref{cor:oneswap} shows that a single swap always moves at least
+$\modelMinMoved$ of the tensor. Consequently, a route with two or more swaps
+moves at least as much data as a copy does. Our method is often still the best
+in-place choice in this situation, but it is not faster than copying, and a
+better search would not change that.
 
 \subsubsection{The prediction was right}
 
-We did not fit the boundary to the results. Equation~(\ref{eq:moved}) says a
-swap of a $\modelMinMovedRows \times \modelMinMovedCols$ block moves
-$\modelMinMoved$ of the tensor. So it should take $\modelMinMoved$ of the
+The boundary was not fitted to the results. Equation~(\ref{eq:moved}) states
+that a swap of a $\modelMinMovedRows \times \modelMinMovedCols$ block moves
+$\modelMinMoved$ of the tensor, so it should take $\modelMinMoved$ of the
 copy's time. From rank \resRankLo{} to rank \resRankHi{}, the measured times
-land on that value. The error inside the region is about $\modelErrIn\%$.
+agree with that value, with an error of about $\modelErrIn\%$ inside the
+region.
 
-The speedup comes from arithmetic, not from tuning. It does not depend on how
-well we wrote the kernel. It does not depend on which GPU we used. It depends
-only on how much of the tensor was already in the right place.
+Hence, the speedup comes from arithmetic rather than tuning. It depends
+neither on how well the kernel was written nor on which GPU was used; it
+depends only on how much of the tensor was already in the right place.
 
 \subsection{Analysis and Discussion of the Results}
 \label{sec:discussion}
 
-The measurements line up with the analysis of Section~\ref{sec:complexity} in
-three places.
+The measurements agree with the analysis of Section~\ref{sec:complexity} in
+three respects, which are discussed below.
 
 \paragraph*{The cost model predicts the winners.}
-Corollary~\ref{cor:oneswap} says only a single swap can beat the copy, and only
-by the share of fixed cells. In every data set in this report, every case
-where we beat \texttt{.contiguous()} was a single swap. Inside the region we
-claim, the measured ratio sat within about $\modelErrIn\%$ of
-Equation~(\ref{eq:moved}). Outside that region the error grows to about
-$\modelErrOut\%$, because Assumption~\ref{as:bandwidth} fails there.
+Corollary~\ref{cor:oneswap} states that only a single swap can beat the copy,
+and only by the fraction of fixed cells. In every data set in this report,
+every case in which our method beat \texttt{.contiguous()} was a single swap.
+Inside the region we claim, the measured ratio was within about
+$\modelErrIn\%$ of Equation~(\ref{eq:moved}). Outside that region, the error
+grows to about $\modelErrOut\%$, because Assumption~\ref{as:bandwidth} no
+longer holds there.
 
 \paragraph*{The assumption that fails is bandwidth, not the count.}
-Theorem~\ref{thm:swap} counts bytes exactly in every case. What breaks for a
-short back group is the speed at which those bytes move. When $D_{post}$ is
-small, each value we carry is a few bytes on its own, the memory system wastes
-most of each cache line, and the time per byte rises far above the copy's. The
-count of bytes is right. The time per byte is not.
+Theorem~\ref{thm:swap} counts bytes exactly in every case. What breaks down
+for a short back group is the speed at which those bytes move. When $D_{post}$
+is small, each value carried is only a few bytes on its own, the memory system
+wastes most of each cache line, and the time per byte rises far above that of
+the copy. In other words, the count of bytes remains correct, but the time per
+byte does not.
 
 \paragraph*{No bad cases is a property of the algorithm.}
 Across \hwGPUsPhrase{}, our worst medium or long case was always the best
-worst case. Theorem~\ref{thm:swap} explains why. Our work depends only on the
-shape, and our auxiliary memory is a few registers, so nothing in the method
-can run out of room. The other methods carry buffers that grow with the
-shape. Gustavson holds a whole run per cycle under a memory cap, so it slows
-down as runs grow (Section~\ref{sec:shapes}). G\'{o}mez-Luna pads the array.
-ITTPD needs a temporary vector for each step. We have not traced every one of
-their slow cases to its cause, but our method has no such buffer to outgrow.
+worst case, and Theorem~\ref{thm:swap} explains why. The work of our method
+depends only on the shape, and its auxiliary memory is a few registers, so
+nothing in the method can run out of room. In contrast, the other methods carry
+buffers that grow with the shape. Gustavson holds an entire run per cycle under
+a memory cap, so it slows down as runs grow (Section~\ref{sec:shapes}).
+G\'{o}mez-Luna pads the array, and ITTPD needs a temporary vector for each
+step. Although we have not traced every one of their slow cases to its cause,
+our method has no such buffer to outgrow.

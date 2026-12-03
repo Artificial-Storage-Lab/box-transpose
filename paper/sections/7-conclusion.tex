@@ -4,55 +4,63 @@
 
 \subsection{Conclusion}
 
-Box transpose fixes a tensor's layout in place. We split the problem in two.
-Planning picks a list of box swaps, and we proved that picking the cheapest
-list is NP-hard in the rank (Theorem~\ref{thm:nphard}). We solve it exactly
-with a shortest-path search whose cost grows with $r!$ but not with the data
-(Theorem~\ref{thm:plan}). Execution carries out each swap by following its
-cycles, moving each misplaced cell once and keeping only a few registers per
-thread (Theorem~\ref{thm:swap}).
+This report presented box transpose, a method that fixes a tensor's layout in
+place. The problem was divided into two halves. The planning half selects a
+sequence of box swaps, and we proved that selecting the cheapest sequence is
+NP-hard in the rank (Theorem~\ref{thm:nphard}). We solve it exactly with a
+shortest-path search whose cost grows with $r!$ but not with the size of the
+data (Theorem~\ref{thm:plan}). The execution half performs each swap by
+following its cycles, moving each misplaced cell exactly once while keeping
+only a few registers per thread (Theorem~\ref{thm:swap}).
 
-We tested it on \resCases{} sampled shapes at ranks \resRankLo{} to
-\resRankHi{}. We also tested it on \hardCases{} permutations picked at random.
-It found a working plan and gave the right answer every time. It used
-\resBoxAux{} bytes of scratch space. A copy would have used a second tensor of
-\resTensorMB{}\,MB.
+The proposed method was evaluated on \resCases{} sampled shapes at ranks
+\resRankLo{} to \resRankHi{}, as well as on \hardCases{} randomly chosen
+permutations. In every case, it found a working plan and produced the correct
+result. It used \resBoxAux{} bytes of scratch space, whereas a copy would have
+required a second tensor of \resTensorMB{}\,MB.
 
-When a permutation leaves a group of axes at the back alone, we are the fastest
-in-place method we measured. We beat ITTPD, G\'{o}mez-Luna and Gustavson on
-\resWinIttpd{}, \resWinGl{} and \resWinGv{} of their cases.
+When a permutation leaves a group of axes at the back untouched, our method is
+the fastest in-place method we measured. It outperformed ITTPD, G\'{o}mez-Luna
+and Gustavson on \resWinIttpd{}, \resWinGl{} and \resWinGv{} of their cases,
+respectively.
 
-When the swap is also one small square block, we beat PyTorch's own copy. We
-are \tierBeatsX{}$\times$ faster. The reason is simple. We skip the cells that
-are already in the right place. A copy cannot. Lemma~\ref{lem:fixed} counts
-those cells exactly, and Corollary~\ref{cor:oneswap} shows that only a
-single swap can beat a copy.
+When the swap is, in addition, a single small square block, our method
+outperforms PyTorch's own copy, running \tierBeatsX{}$\times$ faster. The
+reason is simple: our method skips the cells that are already in the right
+place, which a copy cannot do. Lemma~\ref{lem:fixed} counts those cells
+exactly, and Corollary~\ref{cor:oneswap} shows that only a single swap can
+beat a copy.
 
-We work out both tests from the shape, before touching any data. No number in
-the cost model was measured on a GPU. On \hwGPUsPhrase{}, our mean and our
-worst case were the lowest of the in-place methods in the medium and long
-classes.
+Both conditions are evaluated from the shape before any data is touched, and
+no quantity in the cost model was measured on a GPU. Moreover, on
+\hwGPUsPhrase{}, our mean and worst-case times were the lowest among the
+in-place methods in the medium and long classes.
 
-When the tests fail, our method is the slowest one we compared. That happens
-when the permutation moves the innermost axis. We are about
-$\hardSmallSlowdown\times$ slower there. We report it instead of routing around
-it.
+When these conditions fail, our method is the slowest of those we compared.
+This occurs when the permutation moves the innermost axis, in which case our
+method is about $\hardSmallSlowdown\times$ slower. We report this limitation
+rather than route around it.
 
 \subsection{Future Work Directions}
 
+Several directions remain for future work:
+
 \begin{itemize}
-\item \emph{A router.} Send the cases with no back group to the fastest
+\item \emph{A router.} Cases with no back group could be sent to the fastest
   published in-place method, using the same check on the shape that already
   predicts them.
-\item \emph{A target-aimed planner.} Replace the exhaustive search with A*,
-  guided by a lower bound on the bytes left to move, so that ranks well above
-  \resRankHi{} plan quickly. Corollary~\ref{cor:exp} says this must give up
-  exactness somewhere; the question is how often.
-\item \emph{Better kernels for short runs.} When $D_{post}$ is small, group
-  several cycles per warp so that each cache line serves more than one value.
-\item \emph{More element types and more GPUs.} Add half-precision kernels and
-  extend Table~\ref{tab:hw}, which only needs one script per machine.
-\item \emph{Inside PyTorch.} Offer the method as an in-place alternative to
-  \texttt{.contiguous()} for the training loops that fail on memory, which is
-  where the problem started.
+\item \emph{A target-directed planner.} The exhaustive search could be replaced
+  with A*, guided by a lower bound on the bytes that remain to be moved, so
+  that ranks well above \resRankHi{} can be planned quickly.
+  Corollary~\ref{cor:exp} implies that such a planner must give up exactness
+  somewhere; the open question is how often.
+\item \emph{Better kernels for short runs.} When $D_{post}$ is small, several
+  cycles could be grouped per warp so that each cache line serves more than one
+  value.
+\item \emph{More element types and more GPUs.} Half-precision kernels could be
+  added, and Table~\ref{tab:hw} could be extended, which only requires running
+  one script per machine.
+\item \emph{Integration into PyTorch.} The method could be offered as an
+  in-place alternative to \texttt{.contiguous()} for the training loops that
+  fail due to memory, which is where the problem originated.
 \end{itemize}

@@ -5,127 +5,143 @@
 
 \subsection{Background}
 
-Deep learning code changes the order of a tensor's dimensions often. In
-PyTorch, \texttt{permute} and \texttt{transpose} do
-this~\cite{pytorch_permute_docs, pytorch_transpose_docs}. They are free. They
-change a label. They do not move any data.
+Modern deep learning programs frequently change the order of a tensor's
+dimensions. In PyTorch, this is done with the \texttt{permute} and
+\texttt{transpose} operations~\cite{pytorch_permute_docs,
+pytorch_transpose_docs}. These operations are essentially free, since they only
+change the labels that describe how the tensor is indexed and do not move any
+data in memory.
 
-After that, the data is in the wrong order in memory. Some operations will not
-run on it. Others run, but they use a slow path. They do not warn you.
+However, once the axes have been reordered, the data is no longer laid out in
+memory in the order the new labels describe. As a consequence, some operations
+refuse to run on such a tensor, while others run on a slower code path without
+warning the user.
 
-The normal fix is \texttt{.contiguous()}~\cite{pytorch_contiguous_2016}. It
-makes a copy. It asks for a new tensor. It writes every value into the right
-place. Then it throws the old tensor away.
+The standard remedy is \texttt{.contiguous()}~\cite{pytorch_contiguous_2016},
+which makes a copy. To be specific, it allocates a new tensor, writes every
+value into its correct position, and then releases the original tensor.
 
 \subsection{Motivation}
 
-While the copy runs, both tensors are in memory. So a tensor of $B$ bytes needs
-at least $2B$ bytes. The old one must stay until it has been read. The new one
-must exist to be written into. This is what a copy means. You cannot avoid it
-by changing the loop.
+While the copy is in progress, both tensors must be resident in memory at the
+same time. Hence, a tensor of $B$ bytes requires at least $2B$ bytes of memory:
+the original must remain until it has been fully read, and the new tensor must
+exist so that it can be written. This requirement is inherent to copying and
+cannot be avoided by restructuring the loop.
 
-If the machine is almost full, the job fails here. A 2026 PyTorch design
-document says non-contiguous tensors now appear all over modern
-training~\cite{pytorch_rfc_comms_2026}. It says some communication routines
-will not take them. It says the usual fixes either make a full copy or need a
-buffer as big as the data.
+When the GPU is already close to full, the job fails at exactly this point. A
+2026 PyTorch design document reports that non-contiguous tensors now appear
+throughout modern training workloads~\cite{pytorch_rfc_comms_2026}. The same
+document notes that some communication routines do not accept such tensors,
+and that the usual workarounds either make a full copy or require a buffer as
+large as the data itself.
 
-There is a second problem. The copy is a large block of memory. It only lives
-for a short time. It appears in the middle of work that already uses a lot of
-memory. Earlier work shows this pattern causes
-fragmentation~\cite{rajbhandari2020zero}. Memory is free, but it is in small
-pieces. The next request needs one big piece and fails.
+Moreover, the copy introduces a second problem. It is a large allocation with
+a short lifetime, and it occurs in the middle of computation that already
+consumes a great deal of memory. Prior work has shown that this allocation
+pattern leads to fragmentation~\cite{rajbhandari2020zero}: enough memory is
+free in total, but it is divided into small pieces, so the next request for one
+large block fails.
 
 \subsection{The Investigated Problem}
 
-We ask whether the layout can be fixed \emph{in place}: inside the tensor's own
-buffer, with almost no extra memory, and fast enough to use instead of the
-copy.
+This report investigates whether a tensor's layout can be fixed \emph{in
+place}, that is, inside the tensor's own buffer, with almost no auxiliary
+memory, and fast enough to serve as a replacement for the copy.
 
-Our answer breaks the reordering into small swaps. Each swap exchanges two
-groups of axes that sit next to each other, and each one is a batched matrix
-transpose that we carry out by following its cycles. That raises an
-algorithmic question with two halves. Which list of swaps should we use, since
-many reach the same order at very different cost? And how fast can each swap
-run with no spare buffer? Section~\ref{sec:problem} states both halves
-formally.
+Our proposed method breaks the reordering into a sequence of small swaps. Each
+swap exchanges two neighbouring groups of axes and is equivalent to a batched
+matrix transpose, which we carry out by following its cycles. This approach
+raises an algorithmic question with two halves. First, which sequence of swaps
+should be used, given that many sequences reach the same order at very
+different costs? Second, how quickly can each swap be performed without a
+spare buffer? Section~\ref{sec:problem} states both halves formally.
 
 \subsection{Contributions}
 
-\begin{itemize}
-\item A cost model with no measured constant. A swap's cost follows from the
-  shape by one line of number theory: the count of cells a transpose leaves in
-  place (Lemma~\ref{lem:fixed}). It predicts the time against
-  \texttt{.contiguous()} before any data is touched.
-\item A proof that choosing the cheapest list of swaps is NP-hard in the
-  tensor's rank, by reduction from Sorting by
-  Transpositions~\cite{bulteau2012transpositions}
-  (Theorem~\ref{thm:nphard}), and an exact search that solves it at the ranks
-  that occur in practice.
-\item A complexity analysis of the planner and the kernels
-  (Section~\ref{sec:complexity}), and a lower bound showing when an in-place
-  method can do less work than any copy.
-\item An evaluation on sampled shapes against \texttt{.contiguous()} and three
-  published in-place methods, repeated on \hwGPUsPhrase{}.
-\end{itemize}
+The contributions of this project are summarized as follows:
 
-Doing this in place is not new. Section~\ref{sec:related} lists the earlier
-work. Two things here are new. In more than two dimensions, this can do
-\emph{less work than a copy}. And we can tell which cases those are by looking
-at the shape, before we touch any data.
+\begin{enumerate}
+\item A cost model with no measured constants is derived. The cost of a swap
+  follows from the shape through a single line of number theory, namely the
+  number of cells that a transpose leaves in place (Lemma~\ref{lem:fixed}).
+  This model predicts the running time relative to \texttt{.contiguous()}
+  before any data is touched.
+\item We prove that choosing the cheapest sequence of swaps is NP-hard in the
+  tensor's rank, by a reduction from Sorting by
+  Transpositions~\cite{bulteau2012transpositions}
+  (Theorem~\ref{thm:nphard}). In addition, we present an exact search that
+  solves the problem at the ranks that occur in practice.
+\item A complexity analysis of both the planner and the kernels is provided
+  (Section~\ref{sec:complexity}), together with a lower bound that shows when
+  an in-place method can do less work than any copy.
+\item An evaluation is conducted on sampled shapes against
+  \texttt{.contiguous()} and three published in-place methods, and it is
+  repeated on \hwGPUsPhrase{}.
+\end{enumerate}
+
+Performing this operation in place is not a new idea, and
+Section~\ref{sec:related} reviews the earlier work. Two aspects of this report,
+however, are new. In more than two dimensions, the proposed method can do
+\emph{less work than a copy}. Furthermore, the cases in which this happens can
+be identified from the shape alone, before any data is touched.
 
 \subsection{Related Work}
 \label{sec:related}
 
 \paragraph*{Transposing a matrix in place.}
-Catanzaro, Keller and Garland~\cite{catanzaro2014decomposition} split a matrix
-transpose into row and column shuffles, with a rotation in between. Their
-method needs a temporary buffer. Its cycle-walking step runs one block per
-cycle. So it can only spread as wide as the number of cycles. They say this
-themselves.
+Catanzaro, Keller and Garland~\cite{catanzaro2014decomposition} decompose a
+matrix transpose into row and column shuffles separated by a rotation. Their
+method requires a temporary buffer, and its cycle-walking step assigns one
+thread block to each cycle. Consequently, its parallelism is limited by the
+number of cycles, a limitation the authors acknowledge themselves.
 
-Gustavson, Karlsson and K\aa{}gstr\"{o}m~\cite{gustavson2012cycleleader} work
-out where each cycle starts using number theory. They do not have to search for
-it. We use the same idea for square blocks. There a transpose is its own
-inverse, so the test becomes one comparison.
+Gustavson, Karlsson and K\aa{}gstr\"{o}m~\cite{gustavson2012cycleleader}
+determine where each cycle begins by means of number theory, so no search is
+required. We adopt the same idea for square blocks. In that case the transpose
+is its own inverse, and the test reduces to a single comparison.
 
 Sung et al.~\cite{sung2012pttwac} and G\'{o}mez-Luna et
-al.~\cite{gomezluna2016inplace} pad dimensions to sizes that factor well.
-Padding makes the array bigger. That works against saving memory. In our test
-the worst case asked for many times the size of the tensor.
+al.~\cite{gomezluna2016inplace} pad the dimensions to sizes that factor well.
+However, padding enlarges the array, which works against the goal of saving
+memory. In our experiments, the worst case requested many times the size of
+the tensor.
 
 \paragraph*{Permuting more than two dimensions in place.}
-The closest work is ITTPD~\cite{cheng2025ittpd}. It breaks an $N$-D permutation
-into block transpositions called $\rho(i,j,k)$. \textbf{That is the same
-operation as our box swap. We do not claim it as ours.} ITTPD also chooses its
-list of transpositions with an approximation algorithm for Sorting by
-Transpositions~\cite{elias2006transpositions}. That is the same problem
-Section~\ref{sec:hardness} shows is hard for us.
+The most closely related work is ITTPD~\cite{cheng2025ittpd}, which decomposes
+an $N$-D permutation into block transpositions denoted $\rho(i,j,k)$.
+\textbf{This is the same operation as our box swap, and we do not claim it as
+our own.} ITTPD also selects its sequence of transpositions with an
+approximation algorithm for Sorting by
+Transpositions~\cite{elias2006transpositions}, which is precisely the problem
+that Section~\ref{sec:hardness} shows to be hard in our setting.
 
-We differ in two ways.
+Our work differs from ITTPD in two respects.
 
-First, ITTPD runs each step with Catanzaro's two-dimensional method. That needs
-a temporary buffer of $\max(M,K)\cdot W$. It also goes over the data at least
-once per step. We walk cycles directly. By Lemma~\ref{lem:fixed} we can go over
-only part of the data.
+First, ITTPD performs each step with Catanzaro's two-dimensional method. This
+requires a temporary buffer of size $\max(M,K)\cdot W$ and passes over the data
+at least once per step. In contrast, we walk the cycles directly, and by
+Lemma~\ref{lem:fixed} we may pass over only part of the data.
 
-Second, ITTPD must choose its breakdown to fit a memory budget, and it counts
-transpositions rather than bytes. When two choices tie, it picks on memory
-rather than on time. Our memory cost is tiny whichever breakdown we pick. So
-we are free to pick the cheapest one by bytes moved.
+Second, ITTPD must choose its decomposition to fit within a memory budget, and
+it counts transpositions rather than bytes. When two choices tie, it decides on
+memory rather than on time. Since our memory cost is negligible whichever
+decomposition we select, we are free to choose the one that moves the fewest
+bytes.
 
 \paragraph*{Sorting by transpositions.}
 In genome rearrangement, a \emph{transposition} exchanges two adjacent blocks
-of a permutation. Bafna and Pevzner~\cite{bafna1998transpositions} asked for
-the fewest transpositions that sort a permutation. Bulteau, Fertin and
-Rusu~\cite{bulteau2012transpositions} proved that problem NP-hard. A box swap
-is a transposition of the axis order, which is what lets us borrow their
-result.
+of a permutation. Bafna and Pevzner~\cite{bafna1998transpositions} studied the
+problem of sorting a permutation with the fewest transpositions, and Bulteau,
+Fertin and Rusu~\cite{bulteau2012transpositions} later proved that this problem
+is NP-hard. Since a box swap is a transposition of the axis order, their result
+applies directly to our planning problem.
 
 \paragraph*{Copying out of place.}
-The thing we are replacing is PyTorch's own
-\texttt{.contiguous()}~\cite{pytorch_contiguous_2016,pytorch_2x}. It is fast. It
-spreads perfectly over a GPU. It pays for that with a second tensor. Work on
-memory pressure in large-model training~\cite{rajbhandari2020zero} and the
-PyTorch communication document~\cite{pytorch_rfc_comms_2026} both treat that
-cost as a real problem, not a theoretical one.
+The operation we aim to replace is PyTorch's own
+\texttt{.contiguous()}~\cite{pytorch_contiguous_2016,pytorch_2x}. It is fast
+and parallelizes perfectly on a GPU, but it pays for this with a second tensor.
+Both research on memory pressure in large-model
+training~\cite{rajbhandari2020zero} and the PyTorch communication
+document~\cite{pytorch_rfc_comms_2026} treat this cost as a practical problem
+rather than a theoretical one.

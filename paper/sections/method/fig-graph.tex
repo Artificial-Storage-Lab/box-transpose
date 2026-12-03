@@ -12,11 +12,9 @@
 \centering
 \input{sections/method/_generated/graph-fig.tex}%
 \caption{\capheadline{The graph the planner searches.}
-Each node is one way of ordering the axes. Each arrow is a legal swap. The
-cheapest route is drawn in orange with the bytes each of its swaps moves. The
-weights are not equal, so the cheapest route is not simply the shortest one.
-This is the same example, and the same layout, as the step-by-step animation in
-\texttt{docs/dijkstra-animation.html}; the generator checks its cost model
-against the planner's, so the two cannot drift apart.}
+Each node represents one ordering of the axes, and each arrow represents a
+legal swap. The cheapest route is drawn in orange, together with the number of
+bytes moved by each of its swaps. Since the weights are not equal, the cheapest
+route is not necessarily the shortest one.}
 \label{fig:graph}
 \end{figure*}

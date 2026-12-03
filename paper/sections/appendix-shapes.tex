@@ -4,9 +4,9 @@
 \section{Proof: Enumerating All Valid Tensor Shapes}
 \label{app:shapes}
 
-Section~\ref{sec:setup} draws shapes from Equation~(\ref{eq:shapes}). Here we
-prove that this equation produces every valid shape exactly once, and count
-how many there are.
+The experiments in Section~\ref{sec:setup} draw shapes from
+Equation~(\ref{eq:shapes}). This appendix proves that the equation produces
+every valid shape exactly once, and it derives the number of such shapes.
 
 \subsection{Setting}
 
@@ -29,8 +29,8 @@ where $p_1, \ldots, p_m$ are the distinct primes dividing $N$.
 
 \subsection{Splitting each exponent}
 
-For each prime $p_i$, split its exponent $e_i$ across the $r$ axes. Let
-$b_{ij} \ge 0$ be the part of $p_i$ given to axis $j$. Then
+For each prime $p_i$, its exponent $e_i$ is distributed across the $r$ axes.
+Let $b_{ij} \ge 0$ denote the part of $p_i$ assigned to axis $j$. Then
 \begin{equation}
 b_{i1} + b_{i2} + \cdots + b_{ir} = e_i ,
 \label{eq:app-split}
@@ -92,11 +92,11 @@ every $b_{ij}$. So the two tables are equal.
 
 \subsection{Counting the shapes}
 
-For one prime $p_i$, the number of ways to write $e_i$ as an ordered sum of $r$
-non-negative integers is given by stars and bars. Lay out $e_i$ stars and
-$r-1$ bars in a row. Each arrangement splits the stars into $r$ groups, and
-each split comes from exactly one arrangement. Choosing which of the
-$e_i + r - 1$ places hold bars gives
+For a single prime $p_i$, the number of ways to write $e_i$ as an ordered sum
+of $r$ non-negative integers is given by the stars-and-bars argument. Suppose
+$e_i$ stars and $r-1$ bars are laid out in a row. Each arrangement splits the
+stars into $r$ groups, and each split arises from exactly one arrangement.
+Hence, choosing which of the $e_i + r - 1$ places hold bars gives
 \begin{equation}
 w_i := \binom{e_i + r - 1}{r - 1} .
 \label{eq:app-wi}
@@ -118,13 +118,14 @@ row $i$ can be chosen in $w_i$ ways. By Theorem~\ref{thm:shapes}, tables and
 shapes are in bijection. Multiply.
 \end{proof}
 
-So, for a given $N$ and rank $r$, the set of shapes is finite, it can be listed
-by splitting each prime's exponent across the axes, and sampling a table
-uniformly samples a shape uniformly. This is what makes the sampled-shape
-evaluation of Section~\ref{sec:shapes} free of hand-picked cases.
+Thus, for a given $N$ and rank $r$, the set of shapes is finite and can be
+enumerated by distributing each prime's exponent across the axes. Moreover,
+sampling a table uniformly samples a shape uniformly. This property is what
+makes the sampled-shape evaluation of Section~\ref{sec:shapes} free of
+hand-picked cases.
 
-The count includes shapes with an axis of size one, which happens when every
-$b_{ij}$ in a column is zero. The evaluation drops those
-(Section~\ref{sec:setup}), so the shapes we sample from are the subset of
-Equation~(\ref{eq:app-six}) in which every column of the table has at least
-one positive entry.
+It should be noted that this count includes shapes with an axis of size one,
+which occur when every $b_{ij}$ in a column is zero. Since the evaluation
+discards such shapes (Section~\ref{sec:setup}), the shapes we actually sample
+from form the subset of Equation~(\ref{eq:app-six}) in which every column of
+the table has at least one positive entry.

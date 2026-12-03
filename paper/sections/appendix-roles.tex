@@ -4,16 +4,18 @@
 \label{app:roles}
 
 \begin{description}
-\item[Kaveen Jayamanna (KJ).] \emph{Algorithm and implementation.} The planner
-  and its cost model (\texttt{src/\_plan.py}): the box-swap graph, the
-  shortest-path search, and the closed-form fixed-point count the search is
-  weighted by. The in-place cycle-following CUDA kernels
-  (\texttt{src/\_kernels/}), including the vectorised and leader-based paths.
+\item[Kaveen Jayamanna (KJ).] \emph{Algorithm and implementation.} Responsible
+  for the planner and its cost model, including the
+  box-swap graph, the shortest-path search, and the closed-form fixed-point
+  count by which the search is weighted. Also responsible for the in-place
+  cycle-following CUDA kernels, including the
+  vectorised and leader-based paths.
 
-\item[Alexis Newman (AN).] \emph{Measurement and validation.} The correctness
-  suite that gates every result, the sweep over the shape space, the
-  head-to-head against the three published in-place systems, and the
-  adversarial sweep that establishes the method's limitation.
+\item[Alexis Newman (AN).] \emph{Measurement and validation.} Responsible
+  for the correctness suite that gates every result, the sweep over the shape
+  space, the head-to-head comparison against the three published in-place
+  systems, and the adversarial sweep that establishes the method's
+  limitation.
 \end{description}
 
-Both members share the write-up and the presentation.
+Both members shared responsibility for the write-up and the presentation.
