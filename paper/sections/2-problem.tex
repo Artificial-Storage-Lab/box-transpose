@@ -1,0 +1,242 @@
+% 4. Problem definition: the system model, the assumptions, the formal
+% statement, and (4a) the NP-hardness of the planning half of the problem.
+\section{Problem Definition}
+\label{sec:problem}
+
+\subsection{System Model}
+\label{sec:model}
+
+\paragraph*{The machine.}
+One GPU with a global memory of fixed size. The tensor fits in it once. It may
+not fit twice. The GPU runs many threads at once, and each thread has a few
+registers of its own.
+
+\paragraph*{The tensor.}
+A tensor $X$ has rank $r$ and shape $s = (s_0, \ldots, s_{r-1})$. It holds
+$N = \prod_{t} s_t$ values of $e$ bytes each, in one buffer, in row-major
+order. The value at index $(x_0, \ldots, x_{r-1})$ sits at offset
+\begin{equation}
+\mathrm{off}(x) = \sum_{t=0}^{r-1} x_t \prod_{u > t} s_u .
+\label{eq:offset}
+\end{equation}
+
+\paragraph*{The request.}
+A permutation $\pi$ of the axes $\{0, \ldots, r-1\}$. The result $Y$ has shape
+$(s_{\pi(0)}, \ldots, s_{\pi(r-1)})$, and $Y[y] = X[x]$ whenever
+$x_{\pi(t)} = y_t$ for every $t$. This is what
+\texttt{X.permute(*$\pi$).contiguous()} returns. We must leave $Y$, in
+row-major order, in the buffer that held $X$.
+
+\paragraph*{The cost.}
+We count bytes moved through global memory, reads plus writes. A copy reads
+every value once and writes every value once, so it moves $2eN$ bytes. It also
+needs a second buffer of $eN$ bytes. We call any memory beyond the tensor's own
+buffer \emph{auxiliary}.
+
+\subsection{Assumptions}
+\label{sec:assumptions}
+
+\begin{assumption}[Bandwidth bound]
+\label{as:bandwidth}
+Both the copy and our swaps are limited by memory bandwidth, and they reach
+the same bandwidth when each value they move is a long enough run of
+neighbouring bytes. So time is proportional to bytes moved.
+Section~\ref{sec:limits} measures where this stops being true.
+\end{assumption}
+
+\begin{assumption}[Shape known first]
+\label{as:offline}
+The shape and the permutation are known before the data is. They repeat from
+one call to the next, as they do in a training loop. So a plan may be computed
+once on the CPU and reused.
+\end{assumption}
+
+\begin{assumption}[Small rank, no unit axes]
+\label{as:rank}
+The rank is small. We test ranks \resRankLo{} to \resRankHi{}. Every axis has
+size at least two. An axis of size one can move anywhere without touching a
+byte, so we drop it before planning.
+\end{assumption}
+
+\begin{assumption}[Element type]
+\label{as:dtype}
+Our kernels move \texttt{float32} values, so $e = 4$ in every measurement. The
+model and the proofs hold for any $e$.
+\end{assumption}
+
+\subsection{Formal Mathematical Definition}
+\label{sec:formal}
+
+\subsubsection{Box swaps}
+
+We do not move axes one at a time. We move groups of them.
+
+\begin{definition}[Box swap]
+\label{def:swap}
+Let $a = (a_0, \ldots, a_{r-1})$ be the current order of the axes, and let
+$0 \le i < j < k \le r$. The box swap $\sigma_{ijk}$ exchanges the two
+neighbouring groups $a_i \ldots a_{j-1}$ and $a_j \ldots a_{k-1}$:
+\[
+\sigma_{ijk}(a) = (a_0..a_{i-1},\; a_j..a_{k-1},\; a_i..a_{j-1},\; a_k..a_{r-1}).
+\]
+\end{definition}
+
+Write $d_t = s_{a_t}$ and group the sizes as
+\begin{gather*}
+D_{pre} = \prod_{t<i} d_t,\qquad R = \prod_{i \le t < j} d_t,\\
+C = \prod_{j \le t < k} d_t,\qquad D_{post} = \prod_{t \ge k} d_t .
+\end{gather*}
+The buffer is then a $D_{pre} \times R \times C \times D_{post}$ array, and the
+swap turns it into $D_{pre} \times C \times R \times D_{post}$. That is $D_{pre}$
+independent transposes of an $R \times C$ matrix whose every cell is a run of
+$D_{post}$ neighbouring values. Inside one matrix, the cell at flat position
+$p = \alpha C + \beta$ (row $\alpha$, column $\beta$) moves to
+\begin{equation}
+\tau(p) = \beta R + \alpha = (p \bmod C)\,R + \lfloor p / C \rfloor .
+\label{eq:tau}
+\end{equation}
+
+\subsubsection{What one swap costs}
+
+\begin{lemma}[Fixed cells]
+\label{lem:fixed}
+The map $\tau$ of Equation~(\ref{eq:tau}) leaves exactly
+$f(R,C) = \gcd(R-1,\,C-1) + 1$ of the $RC$ positions where they are.
+\end{lemma}
+
+\begin{proof}
+Let $M = RC - 1$. Positions $0$ and $M$ are fixed. For $0 \le p < M$, write
+$p = \alpha C + \beta$. Since $RC \equiv 1 \pmod M$,
+\[
+pR = \alpha RC + \beta R \equiv \alpha + \beta R = \tau(p) \pmod M ,
+\]
+and $\tau(p) < M$, so $\tau(p) = pR \bmod M$. The position $p$ is fixed exactly
+when $p(R-1) \equiv 0 \pmod M$. This congruence has $\gcd(R-1, M)$ solutions in
+$[0, M)$. Finally $M = C(R-1) + (C-1)$, so
+$\gcd(R-1, M) = \gcd(R-1, C-1)$. Adding the fixed position $M$ gives
+$f(R,C)$.
+\end{proof}
+
+A cell that is already in place needs no read and no write. So the swap
+moves only the other cells. Its cost in bytes, and its share of a copy's cost,
+are
+\begin{gather}
+w(a, i, j, k) = 2e \, D_{pre} \, D_{post} \bigl(RC - f(R,C)\bigr), \nonumber\\
+\mathit{moved}(R,C) = \frac{w}{2eN}
+  = 1 - \frac{\gcd(R-1,\,C-1) + 1}{RC} .
+\label{eq:moved}
+\end{gather}
+
+No number in Equation~(\ref{eq:moved}) was measured. Under
+Assumption~\ref{as:bandwidth} it is also the predicted time of the swap as a
+share of the copy's time.
+
+\subsubsection{The investigated problem}
+
+The problem has two halves. The first is a planning problem on the shape
+alone. The second is carrying out each planned swap inside the buffer.
+
+\begin{definition}[Box-swap planning]
+\label{def:bsp}
+\emph{Input:} a shape $s$ and a permutation $\pi$ of rank $r$.
+\emph{Output:} a list of box swaps
+$(i_1, j_1, k_1), \ldots, (i_m, j_m, k_m)$ such that, starting from
+$a^{(0)} = (0, 1, \ldots, r-1)$ and setting
+$a^{(t)} = \sigma_{i_t j_t k_t}(a^{(t-1)})$, we end at $a^{(m)} = \pi$.
+\emph{Objective:} minimise the total bytes moved,
+\begin{equation}
+W = \sum_{t=1}^{m} w\bigl(a^{(t-1)}, i_t, j_t, k_t\bigr).
+\label{eq:objective}
+\end{equation}
+The decision version adds a bound $B$ and asks whether some list has
+$W \le B$.
+\end{definition}
+
+\begin{definition}[In-place execution]
+\label{def:exec}
+Given one swap $(D_{pre}, R, C, D_{post})$, rearrange the buffer as
+Equation~(\ref{eq:tau}) says, reading and writing each cell that moves once,
+using registers plus auxiliary memory that does not grow with $D_{pre}$ or
+$D_{post}$.
+\end{definition}
+
+\subsection{Formal Proof of NP-Hardness}
+\label{sec:hardness}
+
+The planning half is hard in the rank. The source of the hardness is a
+classic problem from genome rearrangement.
+
+\begin{definition}[Sorting by Transpositions~\cite{bafna1998transpositions}]
+A \emph{transposition} of a sequence exchanges two neighbouring blocks of it.
+Given a permutation $\pi$ of $n$ items and an integer $m$, decide whether
+$\pi$ can be turned into the identity with at most $m$ transpositions. The
+least such number is the transposition distance $d(\pi)$.
+\end{definition}
+
+Bulteau, Fertin and Rusu proved this problem NP-hard~\cite{bulteau2012transpositions}.
+A box swap acting on the axis order is exactly a transposition. The only
+difference is that our swaps have different prices. The proof makes the prices
+almost equal, so that the cheapest list is always the shortest one.
+
+\begin{theorem}
+\label{thm:nphard}
+The decision version of box-swap planning is NP-hard.
+\end{theorem}
+
+\begin{proof}
+We reduce Sorting by Transpositions to it. Take an instance $(\pi, m)$ on
+$n \ge 2$ items. Every permutation can be sorted with at most $n-1$
+transpositions, by moving one item into place at a time. So if
+$m \ge n-1$ the answer is yes, and we output any fixed yes-instance. Otherwise
+$m \le n-2$.
+
+Build the tensor shape with $r = n$ axes, all of size $q = n$. Set
+$N = q^{n}$, take any $e$, and set the bound $B = 2eN\,m$. The shape and $B$
+have $O(n \log n)$ bits, so the construction takes polynomial time.
+
+\emph{Every swap costs almost one copy.} Take a swap whose two groups hold
+$\ell_1$ and $\ell_2$ axes, so $R = q^{\ell_1}$ and $C = q^{\ell_2}$. For
+integers $q \ge 2$ we have
+$\gcd(q^{\ell_1} - 1, q^{\ell_2} - 1) = q^{g} - 1$ with
+$g = \gcd(\ell_1, \ell_2)$. So $f(R,C) = q^{g}$, and by
+Equation~(\ref{eq:moved})
+\[
+\mathit{moved} = 1 - q^{\,g - \ell_1 - \ell_2} .
+\]
+Since $g \le \min(\ell_1, \ell_2)$, the exponent is at most
+$-\max(\ell_1, \ell_2) \le -1$. Every swap therefore costs $w$ with
+\begin{equation}
+2eN \left(1 - \tfrac{1}{q}\right) \le w < 2eN .
+\label{eq:nearcopy}
+\end{equation}
+
+\emph{Lists and sorting sequences match.} A list of $m'$ box swaps takes the
+identity order to $\pi$ exactly when the same transpositions, undone in
+reverse order, take $\pi$ to the identity. The inverse of a transposition is a
+transposition. So the shortest list has $d(\pi)$ swaps.
+
+\emph{If $d(\pi) \le m$}, the shortest list costs at most
+$2eN \, d(\pi) \le B$ by Equation~(\ref{eq:nearcopy}). The answer is yes.
+
+\emph{If $d(\pi) > m$}, every list has at least $m+1$ swaps and costs at least
+\begin{align*}
+(m+1)\, 2eN \left(1 - \tfrac{1}{q}\right)
+  &= 2eN \left(m + 1 - \tfrac{m+1}{q}\right)\\
+  &> 2eN\,m = B ,
+\end{align*}
+because $m + 1 \le n - 1 < q$. The answer is no.
+
+So the two instances have the same answer, and box-swap planning is NP-hard.
+\end{proof}
+
+\begin{corollary}
+\label{cor:exp}
+Unless P = NP, no algorithm finds the cheapest list of box swaps in time
+polynomial in the rank.
+\end{corollary}
+
+This is why ITTPD~\cite{cheng2025ittpd} settles for an approximation
+algorithm~\cite{elias2006transpositions}, and why our own exact search
+(Section~\ref{sec:planning}) is exponential in $r$. At the ranks of
+Assumption~\ref{as:rank} the exact search is affordable, and
+Section~\ref{sec:complexity} gives its cost.

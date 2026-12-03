@@ -1,0 +1,130 @@
+% Appendix A: the proof behind Equation (eq:shapes), the shape space the
+% evaluation samples from. Set after the references.
+\appendix
+\section{Proof: Enumerating All Valid Tensor Shapes}
+\label{app:shapes}
+
+Section~\ref{sec:setup} draws shapes from Equation~(\ref{eq:shapes}). Here we
+prove that this equation produces every valid shape exactly once, and count
+how many there are.
+
+\subsection{Setting}
+
+Let a tensor have $N$ values and rank $r$. Its shape is
+\begin{equation}
+s = (s_1, s_2, \ldots, s_r),
+\label{eq:app-shape}
+\end{equation}
+where each $s_j$ is a positive integer and
+\begin{equation}
+N = s_1 s_2 \cdots s_r .
+\label{eq:app-product}
+\end{equation}
+Factor $N$ into primes:
+\begin{equation}
+N = p_1^{e_1} p_2^{e_2} \cdots p_m^{e_m},
+\label{eq:app-factor}
+\end{equation}
+where $p_1, \ldots, p_m$ are the distinct primes dividing $N$.
+
+\subsection{Splitting each exponent}
+
+For each prime $p_i$, split its exponent $e_i$ across the $r$ axes. Let
+$b_{ij} \ge 0$ be the part of $p_i$ given to axis $j$. Then
+\begin{equation}
+b_{i1} + b_{i2} + \cdots + b_{ir} = e_i ,
+\label{eq:app-split}
+\end{equation}
+and each axis is
+\begin{equation}
+s_j = \prod_{i=1}^{m} p_i^{b_{ij}} .
+\label{eq:app-axis}
+\end{equation}
+So every valid rank-$r$ shape has the form
+\begin{equation}
+s = \left( \prod_{i=1}^{m} p_i^{b_{i1}},\
+           \prod_{i=1}^{m} p_i^{b_{i2}},\ \ldots,\
+           \prod_{i=1}^{m} p_i^{b_{ir}} \right),
+\label{eq:app-six}
+\end{equation}
+where, for every $i$,
+\begin{equation}
+\sum_{j=1}^{r} b_{ij} = e_i .
+\label{eq:app-constraint}
+\end{equation}
+Equation~(\ref{eq:app-six}) is Equation~(\ref{eq:shapes}) of
+Section~\ref{sec:setup}.
+
+\subsection{The claim and its proof}
+
+\begin{theorem}
+\label{thm:shapes}
+Fix $N \ge 1$ and $r \ge 1$. The map from exponent tables $(b_{ij})$ that
+satisfy Equation~(\ref{eq:app-constraint}) to shapes given by
+Equation~(\ref{eq:app-six}) is a bijection onto the set of all ordered
+$r$-tuples of positive integers whose product is $N$.
+\end{theorem}
+
+\begin{proof}
+\emph{It produces only valid shapes.} Each $s_j$ in
+Equation~(\ref{eq:app-six}) is a product of prime powers with non-negative
+exponents, so it is a positive integer. Their product is
+\[
+\prod_{j=1}^{r} \prod_{i=1}^{m} p_i^{b_{ij}}
+  = \prod_{i=1}^{m} p_i^{\sum_{j} b_{ij}}
+  = \prod_{i=1}^{m} p_i^{e_i} = N ,
+\]
+using Equation~(\ref{eq:app-constraint}) and then
+Equation~(\ref{eq:app-factor}).
+
+\emph{It reaches every shape.} Take any positive integers
+$s_1, \ldots, s_r$ with product $N$. Each $s_j$ divides $N$, so no prime
+outside $p_1, \ldots, p_m$ divides it. By unique factorisation,
+$s_j = \prod_i p_i^{b_{ij}}$ for some integers $b_{ij} \ge 0$. Multiplying
+over $j$ and comparing with Equation~(\ref{eq:app-factor}), unique
+factorisation again gives $\sum_j b_{ij} = e_i$ for every $i$. So this table
+satisfies Equation~(\ref{eq:app-constraint}) and maps to $s$.
+
+\emph{It reaches each shape once.} If two tables map to the same shape, then
+for every $j$ they give the same $s_j$. Unique factorisation of $s_j$ fixes
+every $b_{ij}$. So the two tables are equal.
+\end{proof}
+
+\subsection{Counting the shapes}
+
+For one prime $p_i$, the number of ways to write $e_i$ as an ordered sum of $r$
+non-negative integers is given by stars and bars. Lay out $e_i$ stars and
+$r-1$ bars in a row. Each arrangement splits the stars into $r$ groups, and
+each split comes from exactly one arrangement. Choosing which of the
+$e_i + r - 1$ places hold bars gives
+\begin{equation}
+w_i := \binom{e_i + r - 1}{r - 1} .
+\label{eq:app-wi}
+\end{equation}
+
+\begin{corollary}
+\label{cor:count}
+The number of ordered rank-$r$ shapes with $N$ values is
+\begin{equation}
+\Omega(N, r) := \prod_{i=1}^{m} w_i
+  = \prod_{i=1}^{m} \binom{e_i + r - 1}{r - 1} .
+\label{eq:app-omega}
+\end{equation}
+\end{corollary}
+
+\begin{proof}
+The rows of the table $(b_{ij})$ are chosen independently, one per prime, and
+row $i$ can be chosen in $w_i$ ways. By Theorem~\ref{thm:shapes}, tables and
+shapes are in bijection. Multiply.
+\end{proof}
+
+So, for a given $N$ and rank $r$, the set of shapes is finite, it can be listed
+by splitting each prime's exponent across the axes, and sampling a table
+uniformly samples a shape uniformly. This is what makes the sampled-shape
+evaluation of Section~\ref{sec:shapes} free of hand-picked cases.
+
+The count includes shapes with an axis of size one, which happens when every
+$b_{ij}$ in a column is zero. The evaluation drops those
+(Section~\ref{sec:setup}), so the shapes we sample from are the subset of
+Equation~(\ref{eq:app-six}) in which every column of the table has at least
+one positive entry.

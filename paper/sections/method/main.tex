@@ -1,7 +1,11 @@
-\section{How It Works}
+% 5. Solution: how both halves of the problem are solved, and (subsection
+% sec:complexity) the formal time and memory analysis of the algorithms.
+\section{Solution}
 \label{sec:method}
 
-\subsection{Swapping boxes}
+\subsection{Technique Details}
+
+\subsubsection{Swapping boxes}
 \label{sec:boxes}
 
 A \emph{box} is one or more axes that sit next to each other. We treat a box as
@@ -25,7 +29,8 @@ is the $\rho(i,j,k)$ operation from
 ITTPD~\cite{cheng2025ittpd}. Section~\ref{sec:related} says more. What is ours
 is how we run a swap, and how we choose which swaps to make.
 
-\subsection{Doing a swap with no spare room}
+\subsubsection{Doing a swap with no spare room}
+\label{sec:cycles}
 
 You cannot move a value straight to where it belongs. Something else is already
 there. So you pick a value up. You put it where it goes. Now you are holding
@@ -49,7 +54,42 @@ $D_{pre} \times \mathit{cycles} \times D_{post}$ pieces that can run at the
 same time. Those two extra numbers come from the axes around the swap. A
 two-dimensional method does not have them.
 
-\subsection{Skipping cells that are already correct}
+Each thread must know which cycles to walk, and each cycle must be walked by
+exactly one thread. We have two ways to arrange that.
+
+The first stores a \emph{start list}. On the CPU we walk every cycle of the
+$R \times C$ transpose once and record where each cycle starts and how long it
+is. That list goes to the GPU. It is the only auxiliary memory, two
+\texttt{int32} values per cycle, and it depends only on $R$ and $C$.
+
+The second stores nothing. Every position tests whether it is the smallest
+position on its own cycle, its \emph{leader}, by walking the cycle until it
+meets a smaller one. Only leaders move data. When $R = C$ the transpose is its
+own inverse, every cycle has length two, and the test is one comparison,
+$\alpha < \beta$~\cite{gustavson2012cycleleader}.
+Algorithm~\ref{alg:swap} lists the leader version.
+
+\algstart{\textsc{Swap}$(X, D_{pre}, R, C, D_{post})$, run by every thread}{alg:swap}
+\begin{algorithmic}[1]
+\ForAll{$(o, p) \in [0, D_{pre}) \times [0, RC)$ \textbf{in parallel}}
+  \State $q \gets \tau(p)$ \Comment{Equation~(\ref{eq:tau})}
+  \If{$q = p$} \textbf{continue} \Comment{a fixed cell: never touched}
+  \EndIf
+  \While{$q > p$} $q \gets \tau(q)$ \Comment{leader test}
+  \EndWhile
+  \If{$q < p$} \textbf{continue} \Comment{another thread owns this cycle}
+  \EndIf
+  \ForAll{$\ell \in [0, D_{post})$ \textbf{in parallel}}
+    \State $\mathit{carry} \gets X[o, p, \ell]$;\ $q \gets p$
+    \Repeat
+      \State $q \gets \tau(q)$;\ swap $\mathit{carry}$ and $X[o, q, \ell]$
+    \Until{$q = p$}
+  \EndFor
+\EndFor
+\end{algorithmic}
+\algfinish
+
+\subsubsection{Skipping cells that are already correct}
 \label{sec:fixedpoints}
 
 Some cells are already in the right place. A transpose never moves the diagonal
@@ -59,19 +99,9 @@ of a square matrix.
 a new tensor. It must write every position, even the ones that were already
 correct.
 
-There is a formula for how many cells stay put. The transpose sends position
-$p$ to $(p \bmod \mathit{cols})\,\mathit{rows} + \lfloor p/\mathit{cols}\rfloor$.
-In the middle of the array this is the same as multiplying by $\mathit{cols}$
-modulo $M = \mathit{rows}\cdot\mathit{cols}-1$. A cell stays put when
-$p(\mathit{cols}-1) \equiv 0 \pmod M$. That has
-$\gcd(\mathit{rows}-1,\mathit{cols}-1)$ answers. The last position also stays
-put. So the share of the tensor a swap touches is
-
-\begin{equation}
-\mathit{moved} = 1 - \frac{\gcd(\mathit{rows}-1,\,\mathit{cols}-1) + 1}
-                         {\mathit{rows}\cdot\mathit{cols}} .
-\label{eq:moved}
-\end{equation}
+Lemma~\ref{lem:fixed} counts the cells that stay put, and
+Equation~(\ref{eq:moved}) turns that count into the share of the tensor a swap
+touches.
 
 That is our whole cost model. A copy reads every value and writes every value.
 It always moves $2N$ values' worth of traffic. In the cases where our method is
@@ -95,7 +125,7 @@ Two things follow. Only a method that skips can do part of a pass. And two
 swaps can never add up to less than one pass. So \emph{beating
 \texttt{.contiguous()} and using a single swap are the same thing}.
 
-\subsection{Choosing which swaps to make}
+\subsubsection{Choosing which swaps to make}
 \label{sec:planning}
 
 There are many lists of swaps that reach the same order. They do not cost the
@@ -104,14 +134,42 @@ same.
 We build a graph. Each way of ordering the axes is a point. Each legal swap is
 a line between two points. The weight on that line is how many bytes the swap
 moves. We know that number exactly from Equation~(\ref{eq:moved}). Then we run
-Dijkstra's algorithm to find the cheapest route.
+Dijkstra's algorithm~\cite{dijkstra1959note} to find the cheapest route.
+Algorithm~\ref{alg:plan} lists it. All weights are positive, so the first
+time the search takes the target off the heap, its route is the cheapest
+one. By Theorem~\ref{thm:nphard} no search can be fast in the rank in every
+case. This one is exact.
 
 \input{sections/method/fig-graph}
+
+\algstart{\textsc{Plan}$(s, \pi)$: cheapest list of box swaps}{alg:plan}
+\begin{algorithmic}[1]
+\State $a_0 \gets (0, \ldots, r-1)$;\ $\mathit{dist}[a_0] \gets 0$;\ push $(0, a_0)$ on heap $H$
+\While{$H$ is not empty}
+  \State pop $(c, a)$ with the least $c$ from $H$
+  \If{$c > \mathit{dist}[a]$} \textbf{continue} \Comment{stale entry}
+  \EndIf
+  \If{$a = \pi$} \textbf{break}
+  \EndIf
+  \ForAll{$0 \le i < j < k \le r$}
+    \State $R, C \gets$ products of $s$ over $a_i..a_{j-1}$ and $a_j..a_{k-1}$
+    \State $c' \gets c + w(a, i, j, k)$ \Comment{Equation~(\ref{eq:moved})}
+    \If{$c' < \mathit{dist}[\sigma_{ijk}(a)]$}
+      \State $\mathit{dist}[\sigma_{ijk}(a)] \gets c'$;\ $\mathit{prev}[\sigma_{ijk}(a)] \gets (a, i, j, k)$
+      \State push $(c', \sigma_{ijk}(a))$ on $H$
+    \EndIf
+  \EndFor
+\EndWhile
+\State follow $\mathit{prev}$ back from $\pi$ to get the list of swaps
+\State \Return the list if it has at most $K_{max}$ swaps, else \textsc{none}
+\end{algorithmic}
+\algfinish
 
 Figure~\ref{fig:graph} shows the start of that search on a small shape. We do
 not remove any lines. We do not apply any cutoff to them. We only reject
 a finished route. If the cheapest route needs more than $\modelMaxSteps$ swaps,
-we return nothing. The caller then uses \texttt{.contiguous()}. Every swap
+we return nothing. We call that limit $K_{max}$; it is $\modelMaxSteps$.
+The caller then uses \texttt{.contiguous()}. Every swap
 rewrites the whole buffer, so a long route moves several tensors' worth of data.
 
 The search does not make us faster than a copy. Section~\ref{sec:fixedpoints}
@@ -119,7 +177,7 @@ shows that needs a single swap, and you do not need a search to find one. The
 search matters for the longer routes. Nothing beats a copy there, but the
 search keeps us ahead of the other in-place methods.
 
-\subsection{Planning happens once}
+\subsubsection{Planning happens once}
 \label{sec:cache}
 
 There are three phases, and only one of them runs often.
@@ -145,7 +203,7 @@ This is why planning cost does not appear in any of our timings. We time
 applying, which is what runs in the loop. We say so here so that nobody reads
 the numbers in Section~\ref{sec:eval} as though the search ran inside them.
 
-\subsection{Nothing is tuned}
+\subsubsection{Nothing is tuned}
 
 An older version of this work used three numbers measured on one GPU. There was
 a throughput knee, a routing cutoff, and an average bandwidth. All three are
@@ -156,3 +214,104 @@ We can check that the model knows where it works. Inside the region we claim,
 Equation~(\ref{eq:moved}) predicts the measured ratio to within
 $\modelErrIn\%$. Outside it, the error is about $\modelErrOut\%$. That is why
 the region exists.
+
+\subsection{Formal Analysis of the Time Complexity}
+\label{sec:complexity}
+
+We analyse the planner, then one swap, then a whole plan. Throughout, $r$ is
+the rank, $N$ the number of values, $e$ their size in bytes, and $K$ the number
+of swaps in the plan. Arithmetic on numbers up to $N$ counts as one step.
+
+\begin{theorem}[Planning]
+\label{thm:plan}
+Algorithm~\ref{alg:plan} runs in
+$O\bigl(r! \cdot r^{3} \cdot (r \log r + \log N)\bigr)$ time and
+$O(r! \cdot r^{3})$ space.
+\end{theorem}
+
+\begin{proof}
+The vertices are the orders of the axes, so there are at most $r!$ of them.
+Each vertex has one edge for each triple $i < j < k$ from $\{0, \ldots, r\}$,
+which is $\binom{r+1}{3} = O(r^{3})$ edges. Because stale heap entries are
+skipped, each vertex is expanded at most once, so at most
+$E = O(r! \cdot r^{3})$ edges are examined.
+Examining one edge forms $R$ and $C$ with $O(r)$ multiplications, takes one
+$\gcd$ of numbers below $N$ in $O(\log N)$ steps, and may push one heap entry.
+The heap never holds more than $E$ entries, so a push or a pop costs
+$O(\log E) = O(\log r! + \log r) = O(r \log r)$. Each examined edge therefore
+costs $O(r + \log N + r \log r)$. Multiplying by $E$ gives the time bound. The
+heap and the two tables hold $O(E)$ entries, which gives the space bound.
+\end{proof}
+
+The bound is exponential in $r$, as Corollary~\ref{cor:exp} says any exact
+planner must be. It does not grow with the data beyond the $\log N$ for the
+$\gcd$. The search also stops as soon as it reaches $\pi$, so it often expands
+far fewer vertices. Under Assumption~\ref{as:offline} it runs once per shape and
+permutation, and the result is reused.
+
+The start list of Section~\ref{sec:cycles} adds one walk over the
+$R \times C$ transpose on the CPU: $O(RC)$ time, once per distinct $(R, C)$.
+
+\begin{theorem}[One swap]
+\label{thm:swap}
+Algorithm~\ref{alg:swap} moves exactly $w = 2e \, D_{pre} \, D_{post}
+\bigl(RC - f(R,C)\bigr)$ bytes of data, which is $\mathit{moved}(R,C)$ of a
+copy. Let $L$ be the length of the longest cycle of $\tau$. Its total work is
+$O\bigl(D_{pre} \, RC \, (L + D_{post})\bigr)$, of which
+$O(D_{pre} \, RC \, L)$ is index arithmetic that touches no data. Its span is
+$O(L)$ steps of data movement after the leader test, with up to
+$D_{pre} \cdot D_{post}$ times the number of cycles running at once. The
+auxiliary memory is $O(1)$ registers per thread.
+\end{theorem}
+
+\begin{proof}
+A fixed cell fails the test $q \ne p$ and is never read or written. Every
+other cell lies on exactly one cycle of length at least two. That cycle has one
+leader, its smallest position, and only the leader's thread enters the inner
+loop. That loop reads each cell of the cycle once and writes it once, for each
+of the $D_{post}$ values in the cell and each of the $D_{pre}$ matrices. Summing
+over cycles gives $2e \, D_{pre} \, D_{post}$ times the $RC - f(R,C)$ cells that
+move, which is $w$. By Lemma~\ref{lem:fixed} this equals $\mathit{moved}(R,C)$
+times $2eN$.
+
+The leader test applies $\tau$ at most $L$ times for each of the
+$D_{pre} \cdot RC$ positions. The data loop runs $D_{post}$ lanes once around
+each cycle, and the cycles partition the moved cells, so it costs
+$O(D_{pre} \, RC \, D_{post})$ in total. Different cycles, different matrices
+and different lanes touch disjoint cells, so they run in parallel. Each lane
+walks one cycle, at most $L$ steps. A thread holds $p$, $q$ and one carried
+value, which is $O(1)$ registers.
+\end{proof}
+
+With the start list instead of the leader test, the index arithmetic drops to
+$O(1)$ per moved cell, and the auxiliary memory becomes two \texttt{int32}
+values per cycle. When $R = C$ every cycle has length two, so $L = 2$ and the
+leader test is $O(1)$ as well.
+
+\begin{theorem}[Whole plan]
+\label{thm:plan-total}
+A plan of $K$ swaps moves $W = \sum_t w_t \le 2eNK$ bytes in place. Since
+$K \le K_{max}$, applying a plan is $O(N)$ data movement, the same order as a
+copy, with no second buffer.
+\end{theorem}
+
+\begin{proof}
+Each $w_t \le 2eN$ because $\mathit{moved} \le 1$. Sum over the $K$ swaps.
+\end{proof}
+
+The constant is what decides speed, and here the bound is tight in an
+interesting way.
+
+\begin{corollary}[Only one swap can beat a copy]
+\label{cor:oneswap}
+A plan beats the copy's $2eN$ bytes only if it has exactly one swap. That swap
+moves at least $1 - 1/\max(R, C)$ of a copy, and at least $\modelMinMoved$ of
+one.
+\end{corollary}
+
+\begin{proof}
+Since $\gcd(R-1, C-1) \le \min(R, C) - 1$, Equation~(\ref{eq:moved}) gives
+$\mathit{moved} \ge 1 - \min(R,C)/(RC) = 1 - 1/\max(R,C)$. With
+$R, C \ge 2$ (Assumption~\ref{as:rank}) that is at least one half, so two swaps
+already move at least $2eN$.
+\end{proof}

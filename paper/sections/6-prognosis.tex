@@ -1,0 +1,105 @@
+% 7. Prognosis: milestones not completed, difficulties met along the way, and
+% what the project taught from the algorithm-analysis side.
+\section{Prognosis}
+\label{sec:prognosis}
+
+\subsection{Milestones Not Completed}
+
+\paragraph*{Routing the cases we lose.}
+When no back group survives, we are about $\hardSmallSlowdown\times$ slower than
+the copy, and the published in-place methods are several times faster than we
+are (Section~\ref{sec:limits}). The same check on the shape that predicts this
+could send those cases to one of them. We have not built that router. We
+report the gap instead of hiding it.
+
+\paragraph*{A planner for high rank.}
+Algorithm~\ref{alg:plan} is exact, and Theorem~\ref{thm:plan} prices that
+exactness at $r!$ vertices. The common cases need one swap, so the search
+reaches the target almost at once. But a hard permutation at rank~8 took
+several seconds to plan. A much higher rank would need a search that aims at
+the target, such as A* with a lower bound on the remaining bytes, instead of one
+that spreads out in every direction. Corollary~\ref{cor:exp} says no planner
+can be both exact and fast in the rank in every case, so the target-aimed
+search would trade exactness for speed only where it has to.
+
+\paragraph*{More hardware.}
+Most times in this report come from one \resDevice{}. Table~\ref{tab:hw}
+repeats \hwCases{} cases on \hwGPUsPhrase{}, from two generations. The main
+speedup is arithmetic, and Equation~(\ref{eq:moved}) has no hardware term in
+it, so it should hold on other machines. The comparisons against other systems
+are measurements, and more GPUs would make them firmer. On one of our GPUs, the
+RTX PRO workstation card, our lead in mean time rests on the other methods'
+slow cases. A typical case there is faster with another method.
+
+\paragraph*{Other element types.}
+Our kernels move \texttt{float32} only (Assumption~\ref{as:dtype}). The model
+and the proofs do not depend on the element size, but half-precision tensors,
+which are common in training, are not yet supported.
+
+\subsection{Difficulties Encountered}
+
+\paragraph*{The competitors had to be rebuilt.}
+We compare against three published in-place methods. We rebuilt each one from
+its paper. ITTPD alone needed its four low-order transpositions, both of its
+index reorderings, its rule for choosing between them, and its partition and
+join step, each checked against the worked examples in that paper. A
+rebuild leaves a risk we cannot remove. Our rebuild of ITTPD runs its on-chip path about ten times
+slower than a plain copy on these shapes. That may be our rebuild rather than
+the published method. If so, our lead over it is smaller than we report.
+
+\paragraph*{Memory budgets meet the allocator.}
+ITTPD chooses its plan to fit a memory budget. PyTorch's allocator rounds large
+requests up to its own block size. So a buffer sized exactly to the budget was
+measured above it, and the method failed the limit it was sized for. We had to
+round the budget down to whole allocator blocks before the comparison was fair.
+Even then, two shapes could not fit the budget at all. They are the shape the
+ITTPD paper itself excludes: a large middle axis with very small axes around
+it.
+
+\paragraph*{Removing tuned constants.}
+An older version of this work used three numbers measured on one GPU: a
+throughput knee, a routing cutoff, and an average bandwidth. Each one tied
+the method to that GPU. Removing them meant finding the reason behind each
+one. The bandwidth cancelled out of the ratio. The knee became a question about
+the shape. The cutoff went away entirely: the search now removes no edges and
+only rejects a finished route that is too long (Section~\ref{sec:planning}).
+
+\paragraph*{Measuring across machines.}
+Running the same cases on other GPUs meant other CPUs and operating systems,
+including an ARM machine where the kernels compile on first use and where the
+competitors' start-up dominated the run. We packed the code, the cases and the
+competitors into one script that records the hardware before it measures
+anything (Section~\ref{sec:hw}).
+
+\subsection{What We Learned from the Algorithm Analysis Perspective}
+
+\paragraph*{Count the work exactly, not just its order.}
+Both the copy and our method are $\Theta(N)$. Asymptotic analysis cannot tell
+them apart. The exact count can. Lemma~\ref{lem:fixed} gives the constant in
+front of $N$, and that constant is the whole speedup. On a machine bound by
+memory bandwidth, the constant is the result.
+
+\paragraph*{A lower bound tells you where to stop looking.}
+Corollary~\ref{cor:oneswap} showed that two swaps can never beat one pass. That
+ended our search for better multi-swap routes as a way to beat the copy. The
+search still matters, but only against the other in-place methods.
+
+\paragraph*{Hardness explains a design choice.}
+Before Theorem~\ref{thm:nphard}, an exponential exact search looked like a
+shortcut we should fix. After it, the choice is clear. Exact search is right
+when the rank is small, an approximation is right when it is not, and the
+reduction tells us we cannot have both for free.
+
+\paragraph*{Worst case and typical case are different questions.}
+Across \hwGPUsPhrase{}, our mean in the medium and long classes was always the
+lowest, but our median often was not. Our method's cost depends only on the
+shape (Theorem~\ref{thm:swap}), so it has no bad cases. The other methods'
+costs also depend on whether their buffers fit, so some of their cases are
+very slow. Which method is ``faster'' depends on which of those two questions
+is asked.
+
+\paragraph*{Parallelism comes from the structure, not the algorithm.}
+Cycle following in two dimensions can only run as many threads as there are
+cycles. In more dimensions the axes around the swap supply $D_{pre}$ and
+$D_{post}$, and Theorem~\ref{thm:swap} turns a sequential walk into a highly
+parallel one. The work did not change. The span did.

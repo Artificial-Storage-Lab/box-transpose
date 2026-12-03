@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import sys
 
 from _q import ROOT, emit_defs, generated, median, rows, tex_int
@@ -30,6 +31,14 @@ def main() -> None:
     sweep = [r for r in rows("dpost_sweep/results_nvidia_geforce_rtx_2070")
              if r.get("box_correct")]
     hard = rows("hard_perms/results_nvidia_geforce_rtx_2070")
+
+    timed = lambda r, k: isinstance(r.get(k), (int, float))
+    for run in sorted((ROOT / "raw_data").rglob("*.jsonl")):
+        for r in (json.loads(l) for l in run.read_text().splitlines() if l.strip()):
+            if timed(r, "box_ms") and timed(r, "contiguous_ms") and r["box_ms"] < r["contiguous_ms"]:
+                assert r.get("box_steps") == 1, \
+                    f"{run.name} id {r.get('id')}: beat the copy with {r.get('box_steps')} swaps, " \
+                    "the discussion says only single swaps do"
 
     elements = {r["elements"] for r in sweep}
     assert len(elements) == 1, "the sweep no longer holds tensor size constant"

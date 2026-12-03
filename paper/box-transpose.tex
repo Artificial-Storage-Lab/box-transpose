@@ -1,26 +1,31 @@
-% Box transpose — CS 8045 project report. Build with `make` — see README.md.
+% Box transpose -- CS 8045 project report. Build with `make` -- see README.md.
 %
 % Document skeleton only. Everything here is either a package/style decision
-% (style/) or the order sections appear in (sections/) — no prose, no floats,
+% (style/) or the order sections appear in (sections/) -- no prose, no floats,
 % no measured numbers live in this file.
 %
-% This is the results paper, not the proposal. The proposal is a separate
-% deliverable (presentations/), and the milestone and simulation-setting
-% sections it needed are gone from here.
+% The section order is the one the course's report requirements fix
+% (Project_Report.pdf), numbered as it numbers them:
+%   sections/0-title          1. title page: title, team, roles
+%   (abstract, below)         2. abstract
+%   sections/1-introduction   3. background, motivation, the problem, prior work
+%   sections/2-problem        4. system model, assumptions, formal definition,
+%                                NP-hardness of the planning problem
+%   sections/method/          5. solution and its time complexity
+%   sections/evaluation/      6. performance evaluation
+%   sections/6-prognosis      7. unfinished milestones, difficulties, lessons
+%   sections/7-conclusion     8. conclusion and future work
+%   refs.bib                  9. references
+%   sections/appendix-shapes  appendix A: proof of the shape enumeration
+%   sections/appendix-roles   appendix B: each member's responsibilities in full
 %
-% Section order:
-%   sections/0-title        team and responsibilities
-%   sections/1-problem      what .contiguous() costs and why it matters
-%   sections/method/        box swaps, fixed points, the search
-%   sections/evaluation/    setup, the two tables, the three regimes
-%   sections/3-limitations  where the method is the wrong tool
-%   sections/4-related      prior work, and what we do not claim
-%   sections/5-conclusion
+% The requirements ask for 11 point type, single spaced. The usenix style keeps
+% its two columns at any point size, so only the class option changes.
 %
 % NOTE ON PATHS: LaTeX resolves \input relative to the directory pdflatex runs
 % in (paper/), not relative to the file doing the including. Every path here,
 % including inside nested section files, is written from that root.
-\documentclass[letterpaper,twocolumn,10pt]{article}
+\documentclass[letterpaper,twocolumn,11pt]{article}
 
 % House preamble, carried over unchanged from the smartcontiguous paper so this
 % document behaves identically to that one. Each file carries the reasoning for
@@ -46,19 +51,7 @@
 
 \begin{document}
 
-\title{\Large \bf Box Transpose: In-Place N-Dimensional Tensor Permutation on GPUs}
-
-% One author block, not two. \and would set the course line as a second
-% author, which is what it looked like. Affiliation and the rest of the team
-% are in sections/0-title, where a \placeholder can be a block without
-% stretching the title.
-\author{
-{\rm Kaveen Jayamanna \quad Alexis Newman}\\
-Kennesaw State University\\
-{\rm CS 8045 Advanced Algorithms}
-}
-
-\maketitle
+\input{sections/0-title}
 
 \begin{abstract}
 Changing the order of a tensor's axes in PyTorch is free. Fixing the layout
@@ -77,6 +70,11 @@ That predicts the speedup over \texttt{.contiguous()} before any data is
 touched, with no constant measured on a GPU. The prediction lands within about
 \modelErrIn\% of the measured time.
 
+Choosing the cheapest list of swaps is NP-hard in the rank: we prove it by
+reduction from Sorting by Transpositions. We solve it exactly with Dijkstra's
+algorithm at the ranks that occur in practice, and we analyse the time and
+memory of both the planner and the kernels.
+
 We tested \resCases{} randomly drawn shapes at ranks \resRankLo{} to
 \resRankHi{}, each \resTensorMB{}\,MB, on a \resDevice{}. Box transpose needed
 \resBoxAux{} bytes of extra memory in the median case. Against three published
@@ -86,18 +84,22 @@ the median. When the permutation leaves a large group of axes at the back
 alone, a check on the shape picks out the cases where we beat the copy itself.
 We won all \gateCases{} of them, \gateMedianX{}$\times$ faster in the median.
 When that group is too small, we are about \hardSmallSlowdown{}$\times$ slower
-than the copy, and the same check says so in advance.
+than the copy, and the same check says so in advance. On \hwGPUsPhrase{}, our mean and worst-case times
+stay the lowest of the in-place methods when that group is large.
 \end{abstract}
 
-\input{sections/1-problem}
+\input{sections/1-introduction}
+\input{sections/2-problem}
 \input{sections/method/main}
 \input{sections/evaluation/main}
-\input{sections/3-limitations}
-\input{sections/4-related}
-\input{sections/5-conclusion}
-\input{sections/0-title}
+\input{sections/6-prognosis}
+\input{sections/7-conclusion}
 
 \bibliographystyle{plain}
 \bibliography{refs}
+
+% Appendix A, after the references: the proof of Equation (eq:shapes).
+\input{sections/appendix-shapes}
+\input{sections/appendix-roles}
 
 \end{document}

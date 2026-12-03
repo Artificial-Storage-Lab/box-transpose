@@ -2,19 +2,24 @@
 
 LaTeX source for the box transpose write-up, set up for terminal editing.
 
-The document is the **results paper**. The proposal was a separate deliverable
-and is no longer built from this tree; the milestone and simulation-setting
-sections it needed are gone.
+The document is the **project report**, structured to the course's report
+requirements (`Project_Report.pdf`): 11 point, single spaced, at least eight
+pages, nine sections in a fixed order. The proposal was a separate deliverable
+and is no longer built from this tree.
 
-| Section | Holds |
-| --- | --- |
-| `sections/1-problem` | what `.contiguous()` costs and why it matters |
-| `sections/method/` | box swaps, fixed points, the search, no calibration |
-| `sections/evaluation/` | setup, both tables, the three regimes |
-| `sections/3-limitations` | where the method is the wrong tool |
-| `sections/4-related` | prior work, and what we explicitly do not claim |
-| `sections/5-conclusion` | |
-| `sections/0-title` | team and responsibilities, set last |
+| Requirement | Section | Holds |
+| --- | --- | --- |
+| 1. Title page | `sections/0-title` | title, team, one line of roles each |
+| 2. Abstract | `box-transpose.tex` | |
+| 3. Introduction | `sections/1-introduction` | background, motivation, the problem, related work |
+| 4. Problem definition | `sections/2-problem` | system model, assumptions, formal definition, NP-hardness proof |
+| 5. Solution | `sections/method/` | box swaps, cycle following, the search, pseudocode, time and memory complexity |
+| 6. Performance evaluation | `sections/evaluation/` | setup, every table, the measured limits, discussion |
+| 7. Prognosis | `sections/6-prognosis` | unfinished milestones, difficulties, lessons |
+| 8. Conclusion and future work | `sections/7-conclusion` | |
+| 9. References | `refs.bib` | |
+| Appendix A | `sections/appendix-shapes` | proof of the shape enumeration, Equation (eq:shapes) |
+| Appendix B | `sections/appendix-roles` | each member's responsibilities in full |
 
 ## Build
 

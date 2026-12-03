@@ -1,22 +1,39 @@
-% Team and responsibilities. The title, authors and affiliation are set by
-% \maketitle in box-transpose.tex; this file carries the division of work.
+% 1. Title page: the title, the group members, and each member's roles and
+% responsibilities, as the report requirements ask. It is a page of its own:
+% titlepage drops to one column for this page and restores two columns after.
 %
-% A description list rather than a tabular: responsibilities are sentences, and
-% a two-column table at 241pt either overflows the measure or needs its column
-% widths hand-tuned every time a role changes.
-\section*{Team and Responsibilities}
+% The page carries one line per member, which is what the requirements ask for;
+% the full breakdown of responsibilities is in sections/appendix-roles.
+\begin{titlepage}
+\centering
+\vspace*{1.5in}
+
+{\LARGE\bfseries Box Transpose:\\[0.4ex]
+In-Place N-Dimensional Tensor Permutation on GPUs\par}
+
+\vspace{0.5in}
+{\large Project Report\par}
+\vspace{0.15in}
+{\large CS 8045 Advanced Algorithms\par}
+\vspace{0.1in}
+{\large Kennesaw State University\par}
+
+\vspace{0.5in}
+{\large Kaveen Jayamanna \qquad Alexis Newman\par}
+
+\vspace{0.6in}
+\begin{minipage}{0.8\textwidth}
+\raggedright
+\section*{Group Members, Roles and Responsibilities}
 
 \begin{description}
-\item[Kaveen Jayamanna (KJ).] The planner and its cost model
-  (\texttt{src/\_plan.py}): the box-swap graph, the shortest-path search, and
-  the closed-form fixed-point count the search is weighted by. The in-place
-  cycle-following CUDA kernels (\texttt{src/\_kernels/}), including the
-  vectorised and leader-based paths.
-
-\item[Alexis Newman (AN).] Measurement and validation: the correctness suite
-  that gates every result, the sweep over the shape space, the head-to-head
-  against the three published in-place systems, and the adversarial sweep that
-  establishes the method's limitation.
+\item[Kaveen Jayamanna.] Algorithm and implementation: the planner, its cost
+  model, and the in-place GPU kernels.
+\item[Alexis Newman.] Measurement and validation: the correctness suite, the
+  shape sweeps, and the comparison against published in-place methods.
 \end{description}
 
-Both members share the write-up and the presentation.
+Both members share the write-up and the presentation. Appendix~\ref{app:roles}
+lists each member's responsibilities in full.
+\end{minipage}
+\end{titlepage}
