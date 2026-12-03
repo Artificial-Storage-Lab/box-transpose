@@ -1,22 +1,4 @@
 #!/usr/bin/env python3
-"""The cost model's claims, recomputed rather than asserted.
-
-The model has no fitted constants, so there is nothing here read off a
-calibration run. What there is instead are three facts the method section
-states in words, each of which this file derives:
-
-  * the smallest fraction of a tensor a single swap can move, which is what
-    makes "beats a copy" and "is one swap" the same condition;
-  * how accurately `moved` predicts the measured runtime ratio inside the
-    region the method claims, and how badly outside it -- the second number is
-    the reason the region exists;
-  * MAX_STEPS, lifted out of the implementation so a retuned limit moves the
-    sentence.
-
-An earlier version of this work carried three constants measured on one GPU
-(a throughput knee, a routing gate, a mean bandwidth). They are gone, and
-nothing here replaces them.
-"""
 from __future__ import annotations
 
 import importlib.util
@@ -33,15 +15,12 @@ _plan = importlib.util.module_from_spec(_spec)
 sys.modules[_spec.name] = _plan
 _spec.loader.exec_module(_plan)
 
-SEARCH_LIMIT = 200         # block sides scanned when bounding the moved fraction
+SEARCH_LIMIT = 200
 GATE_MAX_SIDE = 4
 GATE_MIN_DPOST = 1024
 
 
 def main() -> None:
-    # The floor on a single swap. moved = 1 - (gcd(r-1,c-1)+1)/(rc), and since
-    # gcd(r-1,c-1) <= min(r,c)-1 the skipped share is at most 1/max(r,c) <= 1/2.
-    # Scanned rather than argued so the paper's claim is checked, not asserted.
     best, arg = 1.0, None
     for r in range(2, SEARCH_LIMIT):
         for c in range(2, SEARCH_LIMIT):

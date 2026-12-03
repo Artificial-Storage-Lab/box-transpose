@@ -1,4 +1,3 @@
-"""Helpers for demo.ipynb: timing, the other methods, running a case and showing it."""
 import importlib.util, json, math, statistics, subprocess, sys, time
 from pathlib import Path
 
@@ -74,7 +73,6 @@ def run_case(SHAPE, PERM):
     expected = fresh().permute(*PERM).contiguous()
     print(f"shape {SHAPE}, permutation {PERM}: {N:,} elements, {TENSOR_BYTES / GB:.2f} GB\n")
 
-    # ---- box following: one time profiling
     t0 = time.perf_counter()
     plan = bf.plan_permute(SHAPE, PERM)
     plan_ms = (time.perf_counter() - t0) * 1e3
@@ -90,7 +88,6 @@ def run_case(SHAPE, PERM):
     print(f"  upload to GPU   {upload_ms:.2f} ms")
     print(f"  plan memory     {nice_bytes(prof.aux_bytes)}")
 
-    # ---- box following: run, check in place and correct
     x = fresh()
     ptr_before, size_before = x.data_ptr(), x.untyped_storage().nbytes()
     bf.apply(x, prof)
@@ -104,7 +101,6 @@ def run_case(SHAPE, PERM):
                                           passes=len(plan.steps))
     del x
 
-    # ---- .contiguous(): writes into a new tensor
     src = fresh().permute(*PERM)
     out = src.contiguous()
     cont_correct = torch.equal(out, expected)
@@ -117,7 +113,6 @@ def run_case(SHAPE, PERM):
                                            passes=1)
     del src
 
-    # ---- ITTPD
     cap = 0.05 * TENSOR_BYTES
     y = fresh()
     ptr_before, size_before = y.data_ptr(), y.untyped_storage().nbytes()
@@ -131,9 +126,8 @@ def run_case(SHAPE, PERM):
     results["ITTPD"] = dict(ms=ittpd_ms, aux=ittpd_extra, in_place=y.data_ptr() == ptr_before,
                             correct=ittpd_correct, passes=ittpd_n)
     del y, expected
-    torch.cuda.empty_cache()   # give the GPU back before the other processes need it
+    torch.cuda.empty_cache()
 
-    # ---- Gustavson and Gomez-Luna, each in its own process
     gv = run_other("gustavson", SHAPE, PERM)
     results["Gustavson"] = dict(ms=gv["gv_apply_ms"], aux=gv["gv_aux_bytes"],
                                 in_place=gv["gv_ptr_before"] == gv["gv_ptr_after"],
@@ -162,7 +156,6 @@ def show(results, SHAPE, PERM):
         {"Method": n,
          "Runtime (ms)": round(results[n]["ms"], 2),
          "Speedup vs baseline": "1.0x (baseline)" if n == BASELINE else f"{speedup[n]:.2f}x",
-         # Data movement Amplification: full-tensor read+write traversals, relative to the one a correct conversion needs.
          "Data movement Amplification": f"{results[n]['passes'] / base['passes']:.1f}x",
          "Extra memory": nice_bytes(results[n]["aux"]),
          "In place": "yes" if results[n]["in_place"] else "no",

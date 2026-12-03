@@ -1,40 +1,4 @@
 #!/usr/bin/env python3
-"""All five methods, ranks 2 through 10, in the large-D_post regime.
-
-Shapes come from Equation (1): N is prime-factorised and each prime's exponent
-is spread over the r dimensions, so the population is the full ordered shape
-space rather than shapes chosen by hand. Two restrictions are applied, and both
-are stated before any result is looked at:
-
-  1. No unit axes. A dimension of 1 moves anywhere without touching a byte, so
-     a shape containing one is a rank-r tensor in name only.
-
-  2. D_post >= D_POST_MIN. This is box transpose's stated precondition -- the
-     permutation has to leave a trailing group of axes fixed, and that group
-     has to be large enough for the moved runs to coalesce. It is the same
-     condition tau encodes in the planner, and the paper's routing rule: a
-     permutation that fails it is handed to .contiguous() rather than planned.
-
-Restriction 2 is what makes this a report on the regime box transpose claims,
-not on the whole permutation space. Cases outside it are not silently dropped:
-`coverage` in the summary says how much of each rank's sampled space qualifies.
-
-Why the regime is favourable is not a tuning accident. A swap block of
-rows x cols has gcd(rows-1, cols-1) + 1 fixed points -- cells a transpose maps
-to themselves. Box transpose skips them; an out-of-place copy must write every
-output position whether or not it already holds the right value. So on a square
-n x n block box moves 1 - 1/n of the tensor and .contiguous() moves all of it,
-and the ratio of their runtimes is that fraction. `moved_frac` is recorded per
-case so the prediction can be checked against the measurement.
-
-Runtime is CUDA-event timed with one warmup per method, matching
-n_dims/ittpd/benchmark.py. Gustavson and Gomez-Luna run in subprocesses: both
-reconstructions define a top-level `decomposition` module, so in one process
-whichever imports first shadows the other.
-
-    python experiments/dpost_sweep/run.py --dry-run    # shapes only, no GPU
-    python experiments/dpost_sweep/run.py
-"""
 from __future__ import annotations
 
 import argparse
@@ -51,15 +15,13 @@ RAW = ROOT / "raw_data" / "dpost_sweep"
 sys.path.insert(0, str(ROOT / "src"))
 
 ELEM_BYTES = 4
-ELEMENTS = 1 << 28            # 268,435,456 -- 1.07 GB at fp32
+ELEMENTS = 1 << 28
 RANKS = range(2, 11)
-D_POST_MIN = 1 << 16          # 65,536 elements = 256 KB of contiguous run
+D_POST_MIN = 1 << 16
 SHAPES_PER_RANK = 6
 SEED = 0
 ALPHA = 0.05
 
-
-# ── Equation (1): the shape space ────────────────────────────────────────────
 
 def factorise(n: int) -> list[tuple[int, int]]:
     out, d = [], 2
@@ -77,17 +39,10 @@ def factorise(n: int) -> list[tuple[int, int]]:
 
 
 def n_compositions(total: int, parts: int) -> int:
-    """Stars and bars: ways to spread one prime's exponent over `parts` dims."""
     return math.comb(total + parts - 1, parts - 1)
 
 
 def random_composition(total: int, parts: int, rng: random.Random) -> tuple[int, ...]:
-    """One composition drawn uniformly, without enumerating the space.
-
-    At rank 10 with N = 2^28 there are C(37, 9) = 124,403,620 ways to split the
-    exponent of 2 alone, so the space is sampled by placing bars rather than
-    listed. Each draw is uniform over exactly the set Equation (1) defines.
-    """
     if parts == 1:
         return (total,)
     bars = sorted(rng.sample(range(total + parts - 1), parts - 1))
@@ -113,20 +68,8 @@ def random_shape(fac, rank: int, rng: random.Random) -> tuple[int, ...]:
 
 
 def sample_cases(rank: int, rng: random.Random):
-    """Shapes from the space, paired with permutations that fix a trailing group.
-
-    A permutation that rearranges only the first j axes leaves D_post equal to
-    the product of the remaining r - j, which is what makes D_post large. Both
-    the 2-axis swap and the 3-axis rotation are taken where the rank allows, so
-    the sample is not one permutation shape repeated.
-    """
     fac, omega = shape_space(ELEMENTS, rank)
     seen, cases, tried, qualified = set(), [], 0, 0
-    # Sample until SHAPES_PER_RANK shapes QUALIFY, not until that many are
-    # drawn: the D_post filter rejects most of the space at low rank, and
-    # counting draws instead of acceptances would silently shrink those ranks.
-    # `acceptance` records how harsh the filter was, which is the coverage
-    # number the paper has to report alongside any result from this regime.
     while qualified < SHAPES_PER_RANK and tried < 200000:
         tried += 1
         shape = random_shape(fac, rank, rng)
@@ -151,20 +94,10 @@ def sample_cases(rank: int, rng: random.Random):
         c["shape_acceptance"] = round(acceptance, 4)
         c["stratum"] = "sampled"
 
-    # Second stratum: a SQUARE leading block of side n. These are ordinary
-    # members of the same shape space -- the exponent split that gives the
-    # first two dimensions equal shares -- but they are drawn deliberately
-    # rather than waited for, because they are where the fixed points are.
-    #
-    # An n x n transpose fixes its n diagonal cells, so box transpose moves
-    # 1 - 1/n of the tensor while .contiguous() must write all of it. The
-    # smaller n, the larger the saving: n = 2 moves half. A uniform draw from
-    # the space almost never lands on a small square block, so a sweep without
-    # this stratum measures the regime and misses its most favourable corner.
     for n in (2, 4, 8):
         if rank < 3:
             break
-        e = n.bit_length() - 1                 # n = 2^e
+        e = n.bit_length() - 1
         rest = 28 - 2 * e
         if rest < rank - 2:
             continue
@@ -188,8 +121,6 @@ def sample_cases(rank: int, rng: random.Random):
                       "stratum": f"square{n}"})
     return cases, omega
 
-
-# ── competitors in subprocesses ──────────────────────────────────────────────
 
 def run_sub(which: str, shape, perm, timeout=1200) -> dict:
     d = ROOT / "n_dims" / which
@@ -235,10 +166,6 @@ def main() -> int:
         all_cases += cases
         coverage[rank] = (len(cases), omega)
         if not cases:
-            # Rank 2 lands here by construction: perm (1,0) leaves no trailing
-            # axes, so D_post is 1 and the precondition cannot be met at all.
-            # That is a property of the method, not a sampling failure, and it
-            # is printed rather than passed over in silence.
             print(f"rank {rank}: NO CASES -- precondition unsatisfiable "
                   f"(no trailing axis group to fix)")
             continue
@@ -310,13 +237,13 @@ def main() -> int:
                 row["ittpd_correct"] = bool(torch.equal(
                     d.view(-1).reshape(tuple(shape[p] for p in perm)), expected))
                 del d
-            except Exception as exc:                     # noqa: BLE001
+            except Exception as exc:
                 row["ittpd_error"] = f"{type(exc).__name__}: {exc}"[:200]
             torch.cuda.empty_cache()
 
             del a, expected, src
             torch.cuda.empty_cache()
-        except Exception as exc:                         # noqa: BLE001
+        except Exception as exc:
             row["error"] = f"{type(exc).__name__}: {exc}"[:200]
             torch.cuda.empty_cache()
 

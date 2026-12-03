@@ -1,4 +1,3 @@
-"""Lazy loader for the compiled CUDA extension."""
 from __future__ import annotations
 
 import glob
@@ -10,7 +9,6 @@ BUILD_DIR = HERE / "_build"
 
 
 def load_ext(name: str, sources: list[str]):
-    """Load a pre-built .so if present, otherwise JIT-compile via PyTorch."""
     pattern = str(BUILD_DIR / f"{name}.*.so")
     prebuilt = glob.glob(pattern)
     if prebuilt:

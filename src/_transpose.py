@@ -1,14 +1,3 @@
-"""
-Box-following algorithm.
-
-Decomposes the permutation into a sequence of 2D matrix transposes on
-grouped axes, found via Dijkstra search over axis orderings. Each step
-transposes a logical (rows x cols) matrix in-place using the known cycle
-structure of matrix transposition.
-
-Aux memory: cycle start/length arrays per step (bytes to KB, not O(N)).
-Apply cost: O(n_steps * N) — typically 1-3 passes over the data.
-"""
 from __future__ import annotations
 
 import torch
@@ -20,7 +9,6 @@ DEVICE = torch.device("cuda")
 
 
 class BoxProfile:
-    """Holds the precomputed plan and materialized cycle arrays for one permutation."""
 
     def __init__(self, plan: PermutePlan, starts: list[torch.Tensor],
                  lengths: list[torch.Tensor]):
@@ -34,7 +22,6 @@ class BoxProfile:
 
 
 def profile(plan: PermutePlan) -> BoxProfile:
-    """Materialize cycle arrays for all steps in the plan onto the GPU."""
     starts  = []
     lengths = []
     for step in plan.steps:
@@ -44,16 +31,6 @@ def profile(plan: PermutePlan) -> BoxProfile:
 
 
 def apply_leaderless(tensor: torch.Tensor, plan: PermutePlan) -> None:
-    """Run a plan with no cycle table at all.
-
-    `apply` needs a BoxProfile because box_kernel.cu is told where every cycle
-    starts. Those arrays are the method's auxiliary memory, and on a square
-    block they approach one entry per two elements -- the case where D_mid is
-    largest is exactly the case they cost the most. The leader kernel decides
-    on the device whether a position starts a cycle, so there is nothing to
-    precompute, nothing to upload, and no profile to hold: auxiliary memory is
-    the plan itself, a few hundred bytes independent of N.
-    """
     ext = get_box_ext()
     for step in plan.steps:
         ext.box_swap_leader(tensor, step.d_pre, step.rows, step.cols, step.d_post)

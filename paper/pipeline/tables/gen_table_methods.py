@@ -1,15 +1,4 @@
 #!/usr/bin/env python3
-"""The five-method comparison: runtime, auxiliary memory, and head-to-head.
-
-One row per method over every case of the dpost sweep, plus the count of cases
-box transpose is faster on. The memory column is what separates the claim from
-a pure speed result, so it is carried at the same precision the prose uses:
-bytes where a method needs bytes, megabytes where it needs megabytes.
-
-`.contiguous()` is listed first because it is the thing being replaced, not a
-competitor -- it is out of place by construction, and its memory column is the
-whole reason this work exists.
-"""
 from __future__ import annotations
 
 from _table import (emit_defs, emit_table, fmt_ms, generated, median, notes,
@@ -28,7 +17,6 @@ METHODS = [
 
 
 def fmt_bytes(b: float) -> str:
-    """Bytes, kilobytes or megabytes -- whichever keeps the cell honest."""
     if b == 0:
         return "0"
     if b < 1024:
@@ -61,10 +49,6 @@ def main() -> None:
         ]) + " \\\\")
 
     body = [
-        # A plain tabular, not tabular*: this sits in a table* float, and
-        # stretching five short columns across the full two-column measure
-        # leaves an inch of white between every pair of them. Sized to its
-        # content and centred by the float, it reads as one block.
         "\\begin{tabular}{lrrrr}",
         "\\toprule",
         "Method & Median & Median aux & Peak aux & Box wins \\\\",

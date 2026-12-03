@@ -43,12 +43,14 @@ A route depends only on the shape and the permutation. So we work it out once
 and reuse it. A much higher rank would need a search that aims at the target
 instead of spreading out in every direction.
 
-\subsection{One GPU}
+\subsection{Few GPUs}
 
-Every time in this paper comes from one \resDevice{}. The main speedup is
+Most times in this paper come from one \resDevice{}. The main speedup is
 arithmetic. Equation~(\ref{eq:moved}) has no hardware term in it. So it should
 hold on other machines. The comparisons against other systems are
-measurements, and those need running again elsewhere.
+measurements. Table~\ref{tab:hw} repeats \hwCases{} cases on \hwGPUsPhrase{},
+and the medium and long results hold on each. But those GPUs are of the same
+generation, so this says little about very different hardware.
 
 We should also say this. Our rebuild of ITTPD runs its on-chip path about ten
 times slower than a plain copy on these shapes. That may be our rebuild rather

@@ -1,24 +1,10 @@
 #!/usr/bin/env python3
-"""All five methods on the 1000 seeded cases in raw_data/shape_samples/shapes.json.
-
-Box runs on the leader kernel (apply_leaderless): the table kernel needs every
-cycle of every step materialised on the host, which is Theta(D_mid) and takes
-minutes on the `none`-class permutations. Timing is CUDA events, one warmup per
-method, as in dpost_sweep and hard_perms. Gustavson and Gomez-Luna run in
-subprocesses for the same reason as there (both define `decomposition`).
-
-Rows are appended as they finish, so an interrupted run resumes where it
-stopped. Every row carries `status`; correctness is checked against
-.contiguous() for each in-place method.
-
-    python experiments/shape_samples/bench.py [--limit N] [--ids 0,250,500]
-    python experiments/shape_samples/bench.py --report
-"""
 from __future__ import annotations
 
 import argparse
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 import time
@@ -39,8 +25,13 @@ CORRECT = {"box": "box_correct", "ittpd": "ittpd_correct",
 CLASSES = ("none", "short", "medium", "long")
 
 
+NDIMS = Path(os.environ.get("BT_NDIMS", ROOT / "n_dims"))
+
+
 def run_sub(which: str, shape, perm) -> dict:
-    d = ROOT / "n_dims" / which
+    d = NDIMS / which
+    if not (d / "benchmark.py").exists():
+        return {f"{which}_error": "not installed"}
     try:
         out = subprocess.run(
             [sys.executable, str(d / "benchmark.py"), json.dumps(list(shape)), json.dumps(list(perm))],
@@ -58,7 +49,9 @@ def run_sub(which: str, shape, perm) -> dict:
 
 
 def load_ittpd():
-    d = ROOT / "n_dims" / "ittpd"
+    d = NDIMS / "ittpd"
+    if not (d / "transpose.py").exists():
+        return None
     sys.path.insert(0, str(d))
     spec = importlib.util.spec_from_file_location("ittpd_transpose", d / "transpose.py")
     m = importlib.util.module_from_spec(spec)
@@ -70,27 +63,18 @@ def out_path(gpu: str) -> Path:
     return RAW / f"results_{gpu.lower().replace(' ', '_').replace('/', '_')}.jsonl"
 
 
-def bench(args) -> int:
-    import torch
-    import box_following as bf
-    ittpd = load_ittpd()
-    DEV = torch.device("cuda")
-    gpu = torch.cuda.get_device_name(0)
-    out = out_path(gpu)
+class Measurer:
 
-    cases = json.loads(SHAPES.read_text())["cases"]
-    if args.ids:
-        want = {int(x) for x in args.ids.split(",")}
-        cases = [c for c in cases if c["id"] in want]
-    done = set()
-    if out.exists():
-        done = {json.loads(l)["id"] for l in out.read_text().splitlines() if l.strip()}
-    todo = [c for c in cases if c["id"] not in done]
-    if args.limit:
-        todo = todo[: args.limit]
-    print(f"device: {gpu}   {len(done)} done, {len(todo)} to run -> {out.relative_to(ROOT)}", flush=True)
+    def __init__(self):
+        import torch
+        import box_following as bf
+        self.torch, self.bf = torch, bf
+        self.ittpd = load_ittpd()
+        self.dev = torch.device("cuda")
+        self.gpu = torch.cuda.get_device_name(0)
 
-    def timed(fn):
+    def timed(self, fn):
+        torch = self.torch
         torch.cuda.synchronize()
         e0 = torch.cuda.Event(enable_timing=True)
         e1 = torch.cuda.Event(enable_timing=True)
@@ -98,13 +82,12 @@ def bench(args) -> int:
         torch.cuda.synchronize()
         return e0.elapsed_time(e1)
 
-    RAW.mkdir(parents=True, exist_ok=True)
-    t_start = time.time()
-    for i, c in enumerate(todo, 1):
+    def case(self, c: dict) -> dict:
+        torch, bf, ittpd, DEV, timed = self.torch, self.bf, self.ittpd, self.dev, self.timed
         shape, perm = tuple(c["shape"]), tuple(c["perm"])
         out_shape = tuple(shape[p] for p in perm)
         n = c["N"]
-        row = dict(c, device=gpu)
+        row = dict(c, device=self.gpu)
         row.pop("shape_space", None)
         try:
             a = torch.randn(shape, dtype=torch.float32, device=DEV)
@@ -129,20 +112,23 @@ def bench(args) -> int:
                 row["box_correct"] = bool(torch.equal(b.view(-1).reshape(out_shape), expected))
                 del b; torch.cuda.empty_cache()
 
-            cap = ALPHA * n * 4
-            try:
-                w = a.clone(); ittpd.transpose_inplace(w, shape, perm, max_aux_bytes=cap)
-                torch.cuda.synchronize(); del w; torch.cuda.empty_cache()
-                d = a.clone()
-                row["ittpd_ms"] = round(timed(lambda: ittpd.transpose_inplace(
-                    d, shape, perm, max_aux_bytes=cap)), 4)
-                row["ittpd_correct"] = bool(torch.equal(d.view(-1).reshape(out_shape), expected))
-                del d
-            except Exception as exc:                       # noqa: BLE001
-                row["ittpd_error"] = f"{type(exc).__name__}: {exc}"[:200]
+            if ittpd is None:
+                row["ittpd_error"] = "not installed"
+            else:
+                cap = ALPHA * n * 4
+                try:
+                    w = a.clone(); ittpd.transpose_inplace(w, shape, perm, max_aux_bytes=cap)
+                    torch.cuda.synchronize(); del w; torch.cuda.empty_cache()
+                    d = a.clone()
+                    row["ittpd_ms"] = round(timed(lambda: ittpd.transpose_inplace(
+                        d, shape, perm, max_aux_bytes=cap)), 4)
+                    row["ittpd_correct"] = bool(torch.equal(d.view(-1).reshape(out_shape), expected))
+                    del d
+                except Exception as exc:
+                    row["ittpd_error"] = f"{type(exc).__name__}: {exc}"[:200]
             del a, expected, src
             torch.cuda.empty_cache()
-        except Exception as exc:                           # noqa: BLE001
+        except Exception as exc:
             row["error"] = f"{type(exc).__name__}: {exc}"[:200]
             torch.cuda.empty_cache()
 
@@ -152,6 +138,30 @@ def bench(args) -> int:
                     row[k] = v
 
         row["status"] = "error" if "error" in row else "ok"
+        return row
+
+
+def bench(args) -> int:
+    m = Measurer()
+    gpu = m.gpu
+    out = out_path(gpu)
+
+    cases = json.loads(SHAPES.read_text())["cases"]
+    if args.ids:
+        want = {int(x) for x in args.ids.split(",")}
+        cases = [c for c in cases if c["id"] in want]
+    done = set()
+    if out.exists():
+        done = {json.loads(l)["id"] for l in out.read_text().splitlines() if l.strip()}
+    todo = [c for c in cases if c["id"] not in done]
+    if args.limit:
+        todo = todo[: args.limit]
+    print(f"device: {gpu}   {len(done)} done, {len(todo)} to run -> {out.relative_to(ROOT)}", flush=True)
+
+    RAW.mkdir(parents=True, exist_ok=True)
+    t_start = time.time()
+    for i, c in enumerate(todo, 1):
+        row = m.case(c)
         with out.open("a") as f:
             f.write(json.dumps(row) + "\n")
         el = time.time() - t_start
@@ -169,12 +179,6 @@ PREFIX = {"gustavson": "gv", "gomezluna": "gl"}
 
 
 def redo(args) -> int:
-    """Re-measure only the subprocess methods named in --redo, in place.
-
-    For when one competitor's code changes: every other field of a row (box,
-    contiguous, ittpd, the case itself) is kept, and that method's old fields
-    are dropped before the new ones are written, so no stale error survives.
-    """
     global SUB_TIMEOUT
     SUB_TIMEOUT = args.timeout
     methods = args.redo.split(",")
@@ -190,7 +194,6 @@ def redo(args) -> int:
             return r["id"] in want
         if args.redo_filter == "all":
             return True
-        # gustavson-fix: rank >= 8 (fused remap over > 6 trailing axes) or a timeout
         return r["rank"] >= 8 or r.get(f"{m}_error") == "timeout"
 
     jobs = [(i, m) for i, r in enumerate(rows) for m in methods if selected(r, m)]
@@ -208,7 +211,7 @@ def redo(args) -> int:
         el = time.time() - t_start
         print(f"[{j}/{len(jobs)} id {r['id']} {m}] {r.get(METHODS[m], r.get(m + '_error'))} "
               f"correct={r.get(CORRECT[m])}   eta {el / j * (len(jobs) - j) / 60:.0f} min", flush=True)
-        if j % 20 == 0 or j == len(jobs):   # checkpoint
+        if j % 20 == 0 or j == len(jobs):
             tmp = path.with_suffix(".tmp")
             tmp.write_text("".join(json.dumps(x) + "\n" for x in rows))
             tmp.replace(path)

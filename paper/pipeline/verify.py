@@ -1,24 +1,4 @@
 #!/usr/bin/env python3
-"""Does the paper match the evidence. Measures nothing itself.
-
-Three checks, each named by what it catches:
-
-  A  regenerate  -- every gen_*_defs.py, run into a scratch copy of
-                    sections/, diffed against what's committed. Catches a
-                    _generated/ file that's gone stale against raw_data/ or
-                    src/ since it was last committed.
-  B  audit       -- pipeline/quantities/audit.py: no literal number in the
-                    hand-written prose without a tie to a generator or a
-                    documented exception.
-  C  build       -- pdflatex actually produces a PDF from the current tree.
-
-    python verify.py
-
-Exits 1 if anything fails. This is deliberately small -- add checks here as
-the paper grows real experiments to cross-check (a platform capture, a
-notebook's recorded output, a link check), following the same A/B/C-letter
-convention so a failure is easy to name in conversation.
-"""
 from __future__ import annotations
 
 import shutil
@@ -27,9 +7,9 @@ import sys
 import tempfile
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent      # paper/pipeline
-PAPER = HERE.parent                         # paper
-ROOT = PAPER.parent                         # repo root
+HERE = Path(__file__).resolve().parent
+PAPER = HERE.parent
+ROOT = PAPER.parent
 SECTIONS = PAPER / "sections"
 
 OK, FAIL = "  ok  ", " FAIL "
@@ -42,15 +22,6 @@ def report(name: str, passed: bool, detail: str = "") -> None:
 
 
 def check_regenerate() -> None:
-    """Copy raw_data/, src/ and paper/ into a scratch tree, re-run every
-    generator there, and diff its sections/ against the committed one.
-
-    _q.py resolves raw_data/src/sections relative to its own file, so
-    preserving the repo's relative layout in the copy is what makes the
-    generators land in the scratch sections/ instead of the real one -- the
-    real _generated/ files are never touched, so a stale commit is reported,
-    not silently fixed.
-    """
     with tempfile.TemporaryDirectory() as td:
         scratch = Path(td)
         for name in ("raw_data", "src", "paper"):
@@ -74,7 +45,6 @@ def check_regenerate() -> None:
 
 
 def _diffs(committed: Path, regenerated: Path) -> list[str]:
-    """Every file under _generated/ that differs between the two trees."""
     out = []
     for path in sorted(committed.glob("*/_generated/*")):
         other = regenerated / path.relative_to(committed)

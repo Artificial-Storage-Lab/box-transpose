@@ -76,6 +76,54 @@ copy. We are still the best in-place choice, on \tierInplaceCases{} cases.
 The back group is too small. Here we are the worst. Section~\ref{sec:limits}
 covers it.
 
+\input{sections/evaluation/tab-shapes}
+
+\subsection{Sampled shapes}
+\label{sec:shapes}
+
+The tests above lean toward the cases our method is built for. This one does
+not. We drew \shapeCases{} cases from Equation~(\ref{eq:shapes}), at
+\shapeSizes{} tensor sizes and ranks \shapeRankLo{} to \shapeRankHi{}. We
+sorted them into \shapeClasses{} classes by $D_{post}$, the length of the run
+the permutation leaves in place, and kept \shapePerClass{} in each. So the
+cases where the last axis moves get as much room as the ones we like.
+Table~\ref{tab:shapes} gives the mean of each class, with the median beside it.
+
+From $D_{post} = \shapeMedLo{}$ up, our method has the lowest mean of the
+in-place methods. In the medium class it averages \shapeMedBoxMean{}\,ms,
+\shapeMedX{}$\times$ lower than \shapeMedNextName{} at \shapeMedNextMean{}\,ms.
+In the long class it averages \shapeLongBoxMean{}\,ms, \shapeLongX{}$\times$
+lower than \shapeLongNextName{} at \shapeLongNextMean{}\,ms.
+
+The medium class needs a closer look. There, Gustavson's median is lower
+than ours, \shapeMedGvMedian{}\,ms against \shapeMedBoxMedian{}\,ms. Our mean is
+lower because we have no bad cases. Our slowest medium case took
+\shapeMedBoxMax{}\,ms. \shapeMedTailName{}'s slowest took
+\shapeMedTailMax{}\,ms. Gustavson holds a whole run in its buffer for each cycle
+it works on, so as runs grow, fewer cycles fit under the memory cap and it
+slows down. We hold nothing, so our time stays steady.
+
+Below $D_{post} = \shapeMedLo{}$ we lose, and ITTPD has the lowest mean. That is
+the limit Section~\ref{sec:limits} describes. The copy is faster than every
+in-place method in every class. It also needs a second tensor.
+
+\input{sections/evaluation/tab-hw}
+
+\subsection{Other GPUs}
+\label{sec:hw}
+
+One GPU is one data point. So we took \hwCases{} of the sampled cases,
+\hwNone{} none, \hwShort{} short, \hwMedium{} medium and \hwLong{} long, and
+packed them with one script that runs on any Linux machine with an NVIDIA GPU.
+The script writes down the GPU, driver, CUDA version, CPU and operating system
+before it runs anything. Then it runs every case on all five methods, measured
+the same way as Table~\ref{tab:shapes}. The extra two cases went to the classes
+where our method is weakest.
+
+Table~\ref{tab:hw} shows the results from \hwGPUsPhrase{} so far. On every one,
+our method has the lowest mean of the in-place methods in the medium and long
+classes. Below that, it does not.
+
 \subsection{The prediction was right}
 
 We did not fit the boundary to the results. Equation~(\ref{eq:moved}) says a

@@ -1,16 +1,4 @@
 #!/usr/bin/env python3
-"""Three regimes, and which method wins each.
-
-The paper's central claim is not a single number but a partition: two
-quantities computed from the shape put every (shape, permutation) pair into one
-of three regimes, and the winner differs in each. This table is that partition,
-measured.
-
-The rows come from both sweeps, because neither alone covers the partition.
-`dpost_sweep` samples permutations that keep a trailing axis group fixed, so it
-populates the first two regimes; `hard_perms` draws permutations uniformly at
-random, which is the only way to reach the third.
-"""
 from __future__ import annotations
 
 import importlib.util
@@ -32,7 +20,6 @@ GATE_MIN_DPOST = 1024
 
 
 def classify(r):
-    """(regime, plan) for one case, or (None, None) if it did not plan."""
     plan = _plan.plan_permute(tuple(r["shape"]), tuple(r["perm"]), materialize=False)
     if plan is None:
         return None, None
@@ -55,7 +42,6 @@ def main() -> None:
             buckets[k].append(r)
 
     def best_other(r):
-        """Fastest method other than ours that reported on this case."""
         c = {k: r.get(v) for k, v in (("ITTPD", "ittpd_ms"),
                                       ("Gustavson", "gv_apply_ms"),
                                       ("Gomez-Luna", "gl_apply_ms"))}

@@ -1,20 +1,4 @@
 #!/usr/bin/env python3
-r"""Figure body for fig:weight: where an edge's weight comes from.
-
-Two panels, one block each, drawn cell by cell at its real size. A cell the
-transpose maps to itself is shaded and marked; every other cell carries an
-arrow to where its value goes. Under each block a band gives the arithmetic:
-the count of fixed cells from $\gcd(rows-1,cols-1)+1$, and the share of the
-tensor the swap therefore moves.
-
-The pair makes the bound visible rather than asserted. The square on the left
-is the best case any single swap can reach -- half its cells never move. The
-one on the right is twice the side and already moves three quarters.
-
-Both counts are recomputed here from the same formula the planner uses, and
-the drawing is asserted against it, so a wrong picture fails `make defs`
-rather than printing.
-"""
 from __future__ import annotations
 
 import sys
@@ -24,8 +8,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from _common import generated                                   # noqa: E402
-from _diagram import (MICRO, SMALL, TINY, cell, emit_figure,     # noqa: E402
+from _common import generated
+from _diagram import (MICRO, SMALL, TINY, cell, emit_figure,
                       label, panel, region)
 
 SRC = "figures/plot_edge_weight.py"
@@ -54,11 +38,6 @@ def main() -> None:
         gx = px + (pw - gw) / 2
         gy = pad + ph - 18.0 - gh
 
-        # Every cell carries its flat position, and a cell that stays put says
-        # where it goes as well -- to itself. Numbering the grid the way the
-        # role-model's Figure 3 numbers its addresses is what makes the claim
-        # checkable by eye; destination arrows were tried here first and at
-        # this size they read as scribbles over the cells.
         fixed = 0
         for rr in range(rows):
             for cc in range(cols):

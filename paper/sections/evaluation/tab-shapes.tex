@@ -1,0 +1,15 @@
+% Table (tab:shapes). Body and caption macros: _generated/shapes-table.tex and
+% .defs.tex, written by pipeline/tables/gen_table_shapes.py from
+% raw_data/shape_samples/.
+%
+% table*, not table: eight columns do not fit a 241pt column.
+\begin{table*}[!t]
+\centering
+\caption{\capheadline{Sampled shapes, split by how long a run the permutation
+leaves in place.} \shapeCases{} cases, \shapePerClass{} per class, at ranks
+\shapeRankLo{} to \shapeRankHi{}. From \shapeMedLo{} values up, our method has
+the lowest mean of the in-place methods. Below that, ITTPD does.}
+\label{tab:shapes}
+\small
+\input{sections/evaluation/_generated/shapes-table.tex}%
+\end{table*}

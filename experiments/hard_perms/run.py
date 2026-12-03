@@ -1,24 +1,4 @@
 #!/usr/bin/env python3
-"""Box transpose against the in-place competitors on HARD permutations.
-
-Every other sweep here uses permutations that move one or two leading axes and
-leave a trailing group fixed -- the regime box transpose is built for, where a
-plan is a single swap. This one draws permutations uniformly at random, which
-is where plans get long and where a competitor might genuinely do better.
-
-That is the question the routing policy turns on: box should serve the cases it
-is best at and hand over the ones it is not. Deciding that needs a measurement
-on the cases where it is plausibly not.
-
-Box runs on the leader kernel. The table kernel needs the exact cycles of each
-step, and materialising those is Theta(D_mid) on the host -- fine when a plan is
-one swap of a small block, minutes when a random permutation puts most of the
-tensor inside one swap. The leader kernel needs no cycle table at all, so it is
-the path that actually covers this regime.
-
-    python experiments/hard_perms/run.py --dry-run
-    python experiments/hard_perms/run.py
-"""
 from __future__ import annotations
 
 import argparse
@@ -42,11 +22,6 @@ MAX_STEPS = 6
 
 
 def shapes_for(rank: int) -> tuple[int, ...]:
-    """One shape per rank: small leading axes, the remainder in the last.
-
-    Held fixed across ranks so a difference between rows is the permutation
-    and not the tensor.
-    """
     lead = [2] * (rank - 1)
     return tuple(lead + [ELEMENTS >> (rank - 1)])
 
@@ -156,12 +131,12 @@ def main() -> int:
                 row["ittpd_correct"] = bool(torch.equal(
                     d.view(-1).reshape(tuple(shape[p] for p in perm)), expected))
                 del d
-            except Exception as exc:                       # noqa: BLE001
+            except Exception as exc:
                 row["ittpd_error"] = f"{type(exc).__name__}: {exc}"[:160]
             torch.cuda.empty_cache()
             del a, expected, src
             torch.cuda.empty_cache()
-        except Exception as exc:                           # noqa: BLE001
+        except Exception as exc:
             row["error"] = f"{type(exc).__name__}: {exc}"[:160]
             torch.cuda.empty_cache()
 

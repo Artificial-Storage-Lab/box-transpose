@@ -1,22 +1,4 @@
 #!/usr/bin/env python3
-r"""Figure body for fig:boxes: a shape, cut into four boxes by one swap.
-
-Three stacked panels on one worked rank-6 example.
-
-  (a) the axes we have and the order we want. Each cell is one axis, carrying
-      its name and its extent; the axes the permutation actually disturbs are
-      marked.
-  (b) the same axes, now covered by the four regions a single swap cuts them
-      into -- $D_{pre}$, the left box, the right box, $D_{post}$ -- each a
-      tinted block with its name on a band and its extent under it. This is
-      the panel the whole figure exists for: a box is one or more neighbouring
-      axes, so a region may cover two cells as easily as one.
-  (c) the order after the swap, with the two middle regions exchanged and the
-      outer two untouched.
-
-Every extent is a product of the shape, computed here, so the figure cannot
-disagree with the arithmetic in the text.
-"""
 from __future__ import annotations
 
 import sys
@@ -25,16 +7,16 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from _common import generated                                      # noqa: E402
-from _diagram import (BOLD, MICRO, SMALL, TINY, arrow, cell,       # noqa: E402
+from _common import generated
+from _diagram import (BOLD, MICRO, SMALL, TINY, arrow, cell,
                       emit_figure, label, panel, region)
 
 SRC = "figures/plot_box_split.py"
 NOTE = "Worked rank-6 example; every extent is a product of SHAPE computed here."
 
 SHAPE = (2, 3, 4, 5, 6, 7)
-SPLIT = (1, 2, 4)          # i, j, k -- the left box is one axis, the right box two
-PERM = (0, 2, 3, 1, 4, 5)  # what that swap achieves
+SPLIT = (1, 2, 4)
+PERM = (0, 2, 3, 1, 4, 5)
 
 
 def prod(xs):
@@ -53,13 +35,10 @@ def main() -> None:
     cols, d_post = prod(SHAPE[j:k]), prod(SHAPE[k:])
 
     pad = 7.0
-    # Panel (b) has to hold a band, a row of cells and an extent line, so it
-    # is the tallest; the gap between (b) and (c) has to hold the two crossing
-    # arrows, so it is wider than the other gap.
     ph_a, ph_b, ph_c = 44.0, 56.0, 44.0
     gap_ab, gap_bc = 5.0, 15.0
     note_w = 150.0
-    x0 = pad + 26.0                          # room inside the panel for "have"/"want"
+    x0 = pad + 26.0
     cw = (W - pad - x0 - note_w) / r
     ch = 14.0
 
@@ -69,7 +48,6 @@ def main() -> None:
     top_c = top_b - gap_bc - ph_c
     assert top_c >= pad - 0.01, "panels do not fit the declared height"
 
-    # ── (a) the axes, and the order we want ────────────────────────────────
     py, ph = top_a, ph_a
     body += panel(pad, py, W - 2 * pad, ph, "a")
     body += label(x0 - 4, py + ph - 20.0, "have", font=TINY, anchor="east")
@@ -88,7 +66,6 @@ def main() -> None:
                   f"permutation $\\pi$. Shaded axes move;\\\\the rest stay where "
                   "they are.", font=TINY, anchor="west")
 
-    # ── (b) the four boxes ─────────────────────────────────────────────────
     py, ph = top_b, ph_b
     body += panel(pad, py, W - 2 * pad, ph, "b")
     spans = [(0, i, "dpre", "$D_{pre}$", d_pre),
@@ -104,8 +81,6 @@ def main() -> None:
         for t in range(a, b):
             body += cell(x0 + t * cw + 1.6, ry + 14.0, cw - 3.2, ch - 3.0,
                          "white", f"$a_{{{t}}}$\\,$=\\,{SHAPE[t]}$", font=MICRO)
-        # Extent inside the region, under its own cells, not loose beneath the
-        # panel where it collided with the arrows from (b) to (c).
         body += label(rx + rw / 2, ry + 7.0, f"extent $=\\,{ext:,}$",
                       font=MICRO, anchor="center")
     body += label(x0 + r * cw + 12.0, py + ph / 2 - 2.0,
@@ -113,7 +88,6 @@ def main() -> None:
                   "or more neighbouring axes, so\\\\its extent is their product.",
                   font=TINY, anchor="west")
 
-    # ── (c) after the swap ─────────────────────────────────────────────────
     py, ph = top_c, ph_c
     body += panel(pad, py, W - 2 * pad, ph, "c")
     order = list(range(r))
@@ -131,7 +105,6 @@ def main() -> None:
             body += cell(x0 + t * cw + 1.6, ry + 3.5, cw - 3.2, ch - 3.0,
                          "white", f"$a_{{{order[t]}}}$\\,$=\\,{SHAPE[order[t]]}$",
                          font=MICRO)
-    # The two crossing arrows live entirely in the gap between (b) and (c).
     y_from, y_to = top_b + 1.0, top_c + ph_c - 1.0
     body += arrow(x0 + (i + j) / 2 * cw, y_from,
                   x0 + (i + (k - j) + k) / 2 * cw, y_to,
@@ -139,7 +112,6 @@ def main() -> None:
     body += arrow(x0 + (j + k) / 2 * cw, y_from,
                   x0 + (i + i + (k - j)) / 2 * cw, y_to,
                   lw=0.8, color="daccent", bend=30)
-    # Clear of the crossing point, which is near the middle of the span.
     body += label(x0 + 3.0, (y_from + y_to) / 2, "swap",
                   font=MICRO, color="daccent", anchor="east")
     body += label(x0 + r * cw + 12.0, py + ph / 2 - 2.0,
