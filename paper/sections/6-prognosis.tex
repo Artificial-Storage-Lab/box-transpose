@@ -18,15 +18,15 @@ published methods. However, this router has not been built yet, and we report
 the gap rather than hide it.
 
 \paragraph*{A planner for high rank.}
-Algorithm~\ref{alg:plan} is exact, and Theorem~\ref{thm:plan} shows that this
-exactness costs up to $r!$ vertices. The common cases need only one swap, so
+Algorithm~\ref{alg:plan} is exact, and Section~\ref{sec:complexity} shows
+that this exactness costs up to $r!$ vertices. The common cases need only one swap, so
 the search reaches the target almost immediately. Nevertheless, a hard
 permutation at rank~8 took several seconds to plan. A much higher rank would
 therefore require a search that is directed toward the target, such as A* with
 a lower bound on the remaining bytes, instead of one that expands in every
-direction. Since Corollary~\ref{cor:exp} states that no planner can be both
-exact and fast in the rank in every case, such a directed search would trade
-exactness for speed only where necessary.
+direction. Since the planning problem is closely related to an NP-hard
+problem, such a directed search would likely have to trade exactness for speed
+in some cases.
 
 \paragraph*{More hardware.}
 Most of the timings in this report come from a single \resDevice{}.
@@ -40,7 +40,7 @@ methods' slow cases, and a typical case there runs faster with another method.
 
 \paragraph*{Other element types.}
 Our kernels currently move \texttt{float32} values only
-(Assumption~\ref{as:dtype}). Although the model and the proofs do not depend on
+(Section~\ref{sec:assumptions}). Although the model and the proofs do not depend on
 the element size, half-precision tensors, which are common in training, are not
 yet supported.
 
@@ -88,27 +88,28 @@ records the hardware before it measures anything (Section~\ref{sec:hw}).
 \paragraph*{Count the work exactly, not just its order.}
 Both the copy and our method run in $\Theta(N)$ time, so asymptotic analysis
 cannot distinguish between them, whereas the exact count can.
-Lemma~\ref{lem:fixed} provides the constant in front of $N$, and that constant
-accounts for the entire speedup. On a machine bound by memory bandwidth, the
+Equation~(\ref{eq:moved}) provides the constant in front of $N$, and that
+constant accounts for the entire speedup. On a machine bound by memory bandwidth, the
 constant is the result.
 
 \paragraph*{A lower bound tells you where to stop looking.}
-Corollary~\ref{cor:oneswap} showed that two swaps can never beat a single pass.
+The analysis in Section~\ref{sec:complexity} showed that two swaps can never
+beat a single pass.
 This ended our search for better multi-swap routes as a means of beating the
 copy. The search still matters, but only in comparison with the other
 in-place methods.
 
 \paragraph*{Hardness explains a design choice.}
-Before Theorem~\ref{thm:nphard} was established, an exponential exact search
-appeared to be a shortcut that should be fixed. Afterwards, the choice became
-clear: exact search is appropriate when the rank is small, an approximation is
-appropriate when it is not, and the reduction shows that both cannot be
-obtained for free.
+At first, an exponential exact search appeared to be a shortcut that should be
+fixed. Once we saw that planning is closely related to Sorting by
+Transpositions, which is NP-hard, the choice became clear: exact search is
+appropriate when the rank is small, and an approximation is appropriate when
+it is not.
 
 \paragraph*{Worst case and typical case are different questions.}
 Across \hwGPUsPhrase{}, our mean in the medium and long classes was always the
 lowest, whereas our median often was not. The cost of our method depends only
-on the shape (Theorem~\ref{thm:swap}), so it has no bad cases. In contrast, the
+on the shape (Section~\ref{sec:complexity}), so it has no bad cases. In contrast, the
 costs of the other methods also depend on whether their buffers fit, so some of
 their cases are very slow. Consequently, which method is ``faster'' depends on
 which of these two questions is being asked.
@@ -116,6 +117,6 @@ which of these two questions is being asked.
 \paragraph*{Parallelism comes from the structure, not the algorithm.}
 Cycle following in two dimensions can only run as many threads as there are
 cycles. In more dimensions, the axes surrounding the swap supply the factors
-$D_{pre}$ and $D_{post}$, and, as Theorem~\ref{thm:swap} shows, this turns a
-sequential traversal into a highly parallel one. In other words, the work did
+$D_{pre}$ and $D_{post}$, and, as Section~\ref{sec:complexity} shows, this
+turns a sequential traversal into a highly parallel one. In other words, the work did
 not change, but the span did.

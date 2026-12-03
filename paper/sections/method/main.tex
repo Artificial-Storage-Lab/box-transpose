@@ -110,9 +110,8 @@ never moves the diagonal of a square matrix.
 \texttt{.contiguous()} builds a new tensor, it must write every position,
 including those that were already correct.
 
-Lemma~\ref{lem:fixed} counts the cells that remain in place, and
-Equation~(\ref{eq:moved}) converts that count into the fraction of the tensor
-that a swap touches.
+Equation~(\ref{eq:moved}) counts the cells that remain in place and converts
+that count into the fraction of the tensor that a swap touches.
 
 This constitutes our entire cost model. A copy reads and writes every value,
 so it always moves $2N$ values' worth of traffic. In the cases where our method
@@ -152,8 +151,9 @@ exactly from Equation~(\ref{eq:moved}). We then run Dijkstra's
 algorithm~\cite{dijkstra1959note} to find the cheapest route, as presented in
 Algorithm~\ref{alg:plan}. Since all weights are positive, the first time the
 search removes the target from the heap, its route is guaranteed to be the
-cheapest. By Theorem~\ref{thm:nphard}, no search can be fast in the rank in
-every case; this search, however, is exact.
+cheapest. Since the planning problem is closely related to an NP-hard problem
+(Section~\ref{sec:formal}), no search can be expected to be fast at every
+rank; this search, however, is exact.
 
 \input{sections/method/fig-graph}
 
@@ -238,104 +238,58 @@ $\modelErrOut\%$. This difference is precisely why the region is defined.
 \subsection{Formal Analysis of the Time Complexity}
 \label{sec:complexity}
 
-In this subsection, we analyze the planner first, then a single swap, and
-finally a whole plan. Throughout, $r$ denotes the rank, $N$ the number of
-values, $e$ the size of each value in bytes, and $K$ the number of swaps in
-the plan. Arithmetic on numbers up to $N$ is counted as one step.
+In this subsection, we analyze the time and memory complexity of the planner,
+of a single swap, and of a whole plan. Throughout, $r$ denotes the rank, $N$
+the number of values, and $K$ the number of swaps in the plan.
 
-\begin{theorem}[Planning]
-\label{thm:plan}
-Algorithm~\ref{alg:plan} runs in
-$O\bigl(r! \cdot r^{3} \cdot (r \log r + \log N)\bigr)$ time and
-$O(r! \cdot r^{3})$ space.
-\end{theorem}
+\paragraph*{Planning.}
+The planner of Algorithm~\ref{alg:plan} searches a graph whose vertices are the
+orderings of the axes, so there are at most $r!$ vertices. Each vertex has one
+edge for every way of choosing the three cut points of a swap, which gives
+$O(r^{3})$ edges per vertex. Since Dijkstra's algorithm expands each vertex at
+most once, and each heap operation costs $O(\log(r! \cdot r^{3})) = O(r \log r)$,
+the planner runs in
+\[
+O\bigl(r! \cdot r^{3} \cdot r \log r\bigr)
+\]
+time, plus a $\log N$ factor per edge for computing the $\gcd$ in
+Equation~(\ref{eq:moved}). The memory used is proportional to the number of
+heap entries, $O(r! \cdot r^{3})$. This cost is exponential in the rank but
+independent of the size of the data. Moreover, the search stops as soon as it
+reaches the target, so in practice it often expands far fewer vertices, and
+since the plan is cached (Section~\ref{sec:cache}), the cost is paid once per
+shape and permutation. If the start list of Section~\ref{sec:cycles} is used, it
+adds one traversal of the $R \times C$ transpose on the CPU, that is, $O(RC)$
+time.
 
-\begin{proof}
-The vertices are the orderings of the axes, so there are at most $r!$ of them.
-Each vertex has one edge for each triple $i < j < k$ drawn from
-$\{0, \ldots, r\}$, which gives $\binom{r+1}{3} = O(r^{3})$ edges. Because
-stale heap entries are skipped, each vertex is expanded at most once, and thus
-at most $E = O(r! \cdot r^{3})$ edges are examined. Examining one edge forms
-$R$ and $C$ with $O(r)$ multiplications, computes one $\gcd$ of numbers below
-$N$ in $O(\log N)$ steps, and may push one heap entry. Since the heap never
-holds more than $E$ entries, a push or a pop costs
-$O(\log E) = O(\log r! + \log r) = O(r \log r)$. Each examined edge therefore
-costs $O(r + \log N + r \log r)$, and multiplying by $E$ yields the time bound.
-The heap and the two tables hold $O(E)$ entries, which yields the space bound.
-\end{proof}
+\paragraph*{One swap.}
+Algorithm~\ref{alg:swap} never touches a fixed cell, and it reads and writes
+every other cell exactly once. Hence, a swap moves exactly
+$\mathit{moved}(R,C) \cdot 2eN$ bytes, which is the amount predicted by
+Equation~(\ref{eq:moved}). The total work is $O(N)$ data movement, plus the
+index arithmetic of the leader test, which walks at most one cycle per position
+and touches no data. With the start list instead, that index arithmetic drops
+to $O(1)$ per moved cell. When $R = C$, every cycle has length two, so the
+leader test also costs $O(1)$.
 
-This bound is exponential in $r$, as Corollary~\ref{cor:exp} indicates any
-exact planner must be. However, it does not grow with the data beyond the
-$\log N$ factor of the $\gcd$. Moreover, the search stops as soon as it
-reaches $\pi$, so in practice it often expands far fewer vertices. Under
-Assumption~\ref{as:offline}, it runs once per shape and permutation, and the
-result is reused.
+In terms of parallelism, different cycles, different matrices and different
+values within a cell touch disjoint memory, so up to
+$D_{pre} \times \mathit{cycles} \times D_{post}$ pieces of work can run at
+once. The span is the length $L$ of the longest cycle, since each thread walks
+one cycle from start to finish. Each thread holds only its position and one
+carried value, so the auxiliary memory is $O(1)$ registers per thread, or two
+\texttt{int32} values per cycle when the start list is used.
 
-The start list of Section~\ref{sec:cycles} adds one traversal of the
-$R \times C$ transpose on the CPU, which costs $O(RC)$ time once per distinct
-pair $(R, C)$.
+\paragraph*{A whole plan.}
+A plan of $K$ swaps moves at most $K$ copies' worth of data. Since $K$ never
+exceeds $K_{max}$, applying a plan requires $O(N)$ data movement, which is the
+same order as a copy, but without a second buffer.
 
-\begin{theorem}[One swap]
-\label{thm:swap}
-Algorithm~\ref{alg:swap} moves exactly $w = 2e \, D_{pre} \, D_{post}
-\bigl(RC - f(R,C)\bigr)$ bytes of data, which is $\mathit{moved}(R,C)$ of a
-copy. Let $L$ be the length of the longest cycle of $\tau$. The total work is
-$O\bigl(D_{pre} \, RC \, (L + D_{post})\bigr)$, of which
-$O(D_{pre} \, RC \, L)$ is index arithmetic that touches no data. The span is
-$O(L)$ steps of data movement after the leader test, with up to
-$D_{pre} \cdot D_{post}$ times the number of cycles running concurrently. The
-auxiliary memory is $O(1)$ registers per thread.
-\end{theorem}
-
-\begin{proof}
-A fixed cell fails the test $q \ne p$ and is therefore never read or written.
-Every other cell lies on exactly one cycle of length at least two. That cycle
-has exactly one leader, its smallest position, and only the leader's thread
-enters the inner loop. This loop reads each cell of the cycle once and writes
-it once, for each of the $D_{post}$ values in the cell and for each of the
-$D_{pre}$ matrices. Summing over all cycles gives $2e \, D_{pre} \, D_{post}$
-times the $RC - f(R,C)$ cells that move, which equals $w$. By
-Lemma~\ref{lem:fixed}, this equals $\mathit{moved}(R,C)$ times $2eN$.
-
-The leader test applies $\tau$ at most $L$ times for each of the
-$D_{pre} \cdot RC$ positions. The data loop runs $D_{post}$ lanes once around
-each cycle, and since the cycles partition the moved cells, it costs
-$O(D_{pre} \, RC \, D_{post})$ in total. Different cycles, different matrices
-and different lanes touch disjoint cells, so they can run in parallel. Each
-lane traverses one cycle in at most $L$ steps. Finally, a thread holds $p$,
-$q$ and one carried value, which amounts to $O(1)$ registers.
-\end{proof}
-
-If the start list is used instead of the leader test, the index arithmetic
-drops to $O(1)$ per moved cell, and the auxiliary memory becomes two
-\texttt{int32} values per cycle. Furthermore, when $R = C$ every cycle has
-length two, so $L = 2$ and the leader test is $O(1)$ as well.
-
-\begin{theorem}[Whole plan]
-\label{thm:plan-total}
-A plan of $K$ swaps moves $W = \sum_t w_t \le 2eNK$ bytes in place. Since
-$K \le K_{max}$, applying a plan requires $O(N)$ data movement, the same order
-as a copy, without a second buffer.
-\end{theorem}
-
-\begin{proof}
-Each $w_t \le 2eN$ because $\mathit{moved} \le 1$. Summing over the $K$ swaps
-gives the bound.
-\end{proof}
-
-In practice, it is the constant factor that determines speed, and here the
-bound is tight in an interesting way.
-
-\begin{corollary}[Only one swap can beat a copy]
-\label{cor:oneswap}
-A plan moves fewer than the copy's $2eN$ bytes only if it has exactly one
-swap. That swap moves at least $1 - 1/\max(R, C)$ of a copy, and at least
-$\modelMinMoved$ of one.
-\end{corollary}
-
-\begin{proof}
-Since $\gcd(R-1, C-1) \le \min(R, C) - 1$, Equation~(\ref{eq:moved}) gives
-$\mathit{moved} \ge 1 - \min(R,C)/(RC) = 1 - 1/\max(R,C)$. With
-$R, C \ge 2$ (Assumption~\ref{as:rank}), this is at least one half, so two
-swaps already move at least $2eN$.
-\end{proof}
+\paragraph*{Why only one swap can beat a copy.}
+Both the copy and our method are therefore $O(N)$, and it is the constant
+factor that decides which one is faster. Since $\gcd(R-1, C-1)$ is at most
+$\min(R, C) - 1$, Equation~(\ref{eq:moved}) is never below
+$1 - 1/\max(R,C)$. With every box size at least two, this means a single swap
+always moves at least $\modelMinMoved$ of a copy. Consequently, two swaps
+already move at least as much as a full copy, and only a plan with exactly one
+swap can move less.

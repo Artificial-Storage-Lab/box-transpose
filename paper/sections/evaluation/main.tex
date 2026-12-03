@@ -23,8 +23,8 @@ s = \left( \prod_{i=1}^{m} p_i^{b_{i1}},\ \prod_{i=1}^{m} p_i^{b_{i2}},\
 \end{equation}
 
 We draw shapes from this entire set, so no case was selected manually.
-Appendix~\ref{app:shapes} proves that Equation~(\ref{eq:shapes}) produces
-every valid shape exactly once. Shapes containing an axis of size one are
+Appendix~\ref{app:shapes} shows how Equation~(\ref{eq:shapes}) arises and
+that it produces every valid shape exactly once. Shapes containing an axis of size one are
 discarded, since such an axis can be moved anywhere without touching a byte.
 
 The main experiment consists of \resCases{} cases at ranks \resRankLo{} to
@@ -190,7 +190,7 @@ back axes to leave untouched.
 
 \paragraph*{More than one swap loses to the copy.}
 
-Corollary~\ref{cor:oneswap} shows that a single swap always moves at least
+As Section~\ref{sec:complexity} shows, a single swap always moves at least
 $\modelMinMoved$ of the tensor. Consequently, a route with two or more swaps
 moves at least as much data as a copy does. Our method is often still the best
 in-place choice in this situation, but it is not faster than copying, and a
@@ -216,16 +216,17 @@ The measurements agree with the analysis of Section~\ref{sec:complexity} in
 three respects, which are discussed below.
 
 \paragraph*{The cost model predicts the winners.}
-Corollary~\ref{cor:oneswap} states that only a single swap can beat the copy,
+Section~\ref{sec:complexity} showed that only a single swap can beat the copy,
 and only by the fraction of fixed cells. In every data set in this report,
 every case in which our method beat \texttt{.contiguous()} was a single swap.
 Inside the region we claim, the measured ratio was within about
 $\modelErrIn\%$ of Equation~(\ref{eq:moved}). Outside that region, the error
-grows to about $\modelErrOut\%$, because Assumption~\ref{as:bandwidth} no
-longer holds there.
+grows to about $\modelErrOut\%$, because the bandwidth assumption of
+Section~\ref{sec:assumptions} no longer holds there.
 
 \paragraph*{The assumption that fails is bandwidth, not the count.}
-Theorem~\ref{thm:swap} counts bytes exactly in every case. What breaks down
+The analysis in Section~\ref{sec:complexity} counts bytes exactly in every
+case. What breaks down
 for a short back group is the speed at which those bytes move. When $D_{post}$
 is small, each value carried is only a few bytes on its own, the memory system
 wastes most of each cache line, and the time per byte rises far above that of
@@ -234,7 +235,7 @@ byte does not.
 
 \paragraph*{No bad cases is a property of the algorithm.}
 Across \hwGPUsPhrase{}, our worst medium or long case was always the best
-worst case, and Theorem~\ref{thm:swap} explains why. The work of our method
+worst case, and the analysis in Section~\ref{sec:complexity} explains why. The work of our method
 depends only on the shape, and its auxiliary memory is a few registers, so
 nothing in the method can run out of room. In contrast, the other methods carry
 buffers that grow with the shape. Gustavson holds an entire run per cycle under

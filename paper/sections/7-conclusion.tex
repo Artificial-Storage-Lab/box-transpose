@@ -6,12 +6,12 @@
 
 This report presented box transpose, a method that fixes a tensor's layout in
 place. The problem was divided into two halves. The planning half selects a
-sequence of box swaps, and we proved that selecting the cheapest sequence is
-NP-hard in the rank (Theorem~\ref{thm:nphard}). We solve it exactly with a
-shortest-path search whose cost grows with $r!$ but not with the size of the
-data (Theorem~\ref{thm:plan}). The execution half performs each swap by
-following its cycles, moving each misplaced cell exactly once while keeping
-only a few registers per thread (Theorem~\ref{thm:swap}).
+sequence of box swaps, a problem closely related to the NP-hard problem of
+Sorting by Transpositions. We solve it exactly with a shortest-path search
+whose cost grows with $r!$ but not with the size of the data. The execution
+half performs each swap by following its cycles, moving each misplaced cell
+exactly once while keeping only a few registers per thread
+(Section~\ref{sec:complexity}).
 
 The proposed method was evaluated on \resCases{} sampled shapes at ranks
 \resRankLo{} to \resRankHi{}, as well as on \hardCases{} randomly chosen
@@ -27,8 +27,8 @@ respectively.
 When the swap is, in addition, a single small square block, our method
 outperforms PyTorch's own copy, running \tierBeatsX{}$\times$ faster. The
 reason is simple: our method skips the cells that are already in the right
-place, which a copy cannot do. Lemma~\ref{lem:fixed} counts those cells
-exactly, and Corollary~\ref{cor:oneswap} shows that only a single swap can
+place, which a copy cannot do. Equation~(\ref{eq:moved}) counts those cells
+exactly, and Section~\ref{sec:complexity} shows that only a single swap can
 beat a copy.
 
 Both conditions are evaluated from the shape before any data is touched, and
@@ -51,9 +51,9 @@ Several directions remain for future work:
   predicts them.
 \item \emph{A target-directed planner.} The exhaustive search could be replaced
   with A*, guided by a lower bound on the bytes that remain to be moved, so
-  that ranks well above \resRankHi{} can be planned quickly.
-  Corollary~\ref{cor:exp} implies that such a planner must give up exactness
-  somewhere; the open question is how often.
+  that ranks well above \resRankHi{} can be planned quickly. Since the
+  problem is closely related to an NP-hard one, such a planner would likely
+  give up exactness in some cases; the open question is how often.
 \item \emph{Better kernels for short runs.} When $D_{post}$ is small, several
   cycles could be grouped per warp so that each cache line serves more than one
   value.

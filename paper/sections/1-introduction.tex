@@ -64,14 +64,14 @@ The contributions of this project are summarized as follows:
 \begin{enumerate}
 \item A cost model with no measured constants is derived. The cost of a swap
   follows from the shape through a single line of number theory, namely the
-  number of cells that a transpose leaves in place (Lemma~\ref{lem:fixed}).
+  number of cells that a transpose leaves in place
+  (Equation~(\ref{eq:moved})).
   This model predicts the running time relative to \texttt{.contiguous()}
   before any data is touched.
-\item We prove that choosing the cheapest sequence of swaps is NP-hard in the
-  tensor's rank, by a reduction from Sorting by
-  Transpositions~\cite{bulteau2012transpositions}
-  (Theorem~\ref{thm:nphard}). In addition, we present an exact search that
-  solves the problem at the ranks that occur in practice.
+\item An exact shortest-path search is presented for choosing the cheapest
+  sequence of swaps. This problem is closely related to Sorting by
+  Transpositions, which is NP-hard~\cite{bulteau2012transpositions}, yet the
+  search is affordable at the ranks that occur in practice.
 \item A complexity analysis of both the planner and the kernels is provided
   (Section~\ref{sec:complexity}), together with a lower bound that shows when
   an in-place method can do less work than any copy.
@@ -113,15 +113,15 @@ an $N$-D permutation into block transpositions denoted $\rho(i,j,k)$.
 \textbf{This is the same operation as our box swap, and we do not claim it as
 our own.} ITTPD also selects its sequence of transpositions with an
 approximation algorithm for Sorting by
-Transpositions~\cite{elias2006transpositions}, which is precisely the problem
-that Section~\ref{sec:hardness} shows to be hard in our setting.
+Transpositions~\cite{elias2006transpositions}, a problem that is known to be
+NP-hard~\cite{bulteau2012transpositions}.
 
 Our work differs from ITTPD in two respects.
 
 First, ITTPD performs each step with Catanzaro's two-dimensional method. This
 requires a temporary buffer of size $\max(M,K)\cdot W$ and passes over the data
 at least once per step. In contrast, we walk the cycles directly, and by
-Lemma~\ref{lem:fixed} we may pass over only part of the data.
+Equation~(\ref{eq:moved}) we may pass over only part of the data.
 
 Second, ITTPD must choose its decomposition to fit within a memory budget, and
 it counts transpositions rather than bytes. When two choices tie, it decides on
@@ -134,8 +134,8 @@ In genome rearrangement, a \emph{transposition} exchanges two adjacent blocks
 of a permutation. Bafna and Pevzner~\cite{bafna1998transpositions} studied the
 problem of sorting a permutation with the fewest transpositions, and Bulteau,
 Fertin and Rusu~\cite{bulteau2012transpositions} later proved that this problem
-is NP-hard. Since a box swap is a transposition of the axis order, their result
-applies directly to our planning problem.
+is NP-hard. Since a box swap is a transposition of the axis order, our planning
+problem is closely related to theirs.
 
 \paragraph*{Copying out of place.}
 The operation we aim to replace is PyTorch's own

@@ -22,13 +22,7 @@ method/main.tex:0        # the right-hand side of the fixed-point congruence p(c
 method/main.tex:1        # coefficients of Equation (2) and of the gcd bound around it: the -1 offsets and the +1 endpoint. Definitional.
 method/main.tex:2        # "$2N$ elements' worth of traffic" -- one read and one write per element, the definition of a copy's cost.
 evaluation/main.tex:1    # "$D_{post}=1$" -- the degenerate suffix, which is what defines the regime in sec:limits.
-2-problem.tex:0          # index origins and congruence right-hand sides in the formal model and proofs: axes 0..r-1, positions 0 and M, p(R-1) = 0 (mod M).
-2-problem.tex:0,         # the same index origin where a comma follows it: {0, ..., r-1}, [0, M), (0, 1, ..., r-1).
-2-problem.tex:1          # the -1/+1 offsets of Lemma lem:fixed and Equation eq:moved, RC = 1 (mod M), and the 1 - 1/q bounds of the NP-hardness proof. Definitional.
-2-problem.tex:1,         # the same offsets where a comma follows: gcd(q^l1 - 1, ...) and (0, 1, ..., r-1).
-2-problem.tex:2          # the 2 of "2eN": one read plus one write per value, the definition of a copy's traffic; and n >= 2, q >= 2 in the reduction.
+2-problem.tex:1          # the -1/+1 offsets of the fixed-cell count gcd(R-1, C-1) + 1 and of Equation eq:moved. Definitional.
+2-problem.tex:2          # the 2 of "2eN": one read plus one write per value, the definition of a copy's traffic.
 2-problem.tex:4          # "$e = 4$" -- the size in bytes of a float32, a property of the type, not a measurement.
 method/main.tex:0,       # the index origin in "{0, ..., r}", the range the planner's triples are drawn from.
-method/main.tex:3        # "binom{r+1}{3}" -- a swap is a choice of three cut points i < j < k; counting, not measured.
-appendix-shapes.tex:0    # "b_ij >= 0" -- exponents are non-negative; definitional.
-appendix-shapes.tex:1    # "N >= 1", "r >= 1", "r - 1" bars in stars and bars, and the 1-based indices of the shape; definitional.

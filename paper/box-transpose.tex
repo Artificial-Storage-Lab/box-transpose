@@ -68,11 +68,10 @@ than the whole tensor, which a copy never can. The amount it moves follows
 from the shape through a single line of arithmetic, which predicts the speedup
 over \texttt{.contiguous()} before any data is touched and without any
 constant measured on a GPU; the prediction lies within about \modelErrIn\% of
-the measured time. We further prove, by a reduction from Sorting by
-Transpositions, that choosing the cheapest sequence of swaps is NP-hard in the
-rank. We solve this problem exactly with Dijkstra's algorithm at the ranks that
-occur in practice, and we analyze the time and memory complexity of both the
-planner and the kernels. The method was evaluated on \resCases{} randomly drawn
+the measured time. Choosing the cheapest sequence of swaps is closely related
+to Sorting by Transpositions, a known NP-hard problem; we solve it exactly with
+Dijkstra's algorithm at the ranks that occur in practice, and we analyze the
+time and memory complexity of both the planner and the kernels. The method was evaluated on \resCases{} randomly drawn
 shapes at ranks \resRankLo{} to \resRankHi{}, each of \resTensorMB{}\,MB, on a
 \resDevice{}. Box transpose required \resBoxAux{} bytes of auxiliary memory in
 the median case. Against three published in-place methods, it was faster on
