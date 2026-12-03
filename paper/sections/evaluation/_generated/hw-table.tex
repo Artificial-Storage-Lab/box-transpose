@@ -4,7 +4,7 @@
 \toprule
  & & \multicolumn{5}{c}{Mean ms (median ms)} \\
 \cmidrule(lr){3-7}
-$D_{post}$ class & Cases & Copy & Box (ours) & ITTPD & Gustavson & Gomez-Luna \\
+$D_{post}$ class & Cases & \texttt{.contiguous()} & Box (ours) & ITTPD & Gustavson & Gomez-Luna \\
 \midrule
 \multicolumn{7}{@{}l}{\textbf{GB10 (spark)}: 122\,GB, 48 SMs, compute 12.1, CUDA 13.2} \\
 None & 13 & 15.15 (6.76) & 2,562 (946.21) & \textbf{28.69 (19.05)} & 134.31 (145.38) & 189.12 (26.53) \\
@@ -33,4 +33,4 @@ Long & 12 & 4.55 (4.25) & \textbf{6.99 (4.88)} & 27.66 (13.27) & 55.96 (22.50) &
 \end{tabular*}
 
 \vspace{1.5pt}
-\parbox{\linewidth}{\fontsize{6}{6.8}\selectfont\raggedright \textbf{Bold} is the lowest mean among the in-place methods. \textbf{Copy} is PyTorch \texttt{.contiguous()}, shown as the baseline. The same cases on every GPU, measured by the same code as Table~\ref{tab:shapes}. A wrong answer never counts.}
+\parbox{\linewidth}{\fontsize{6}{6.8}\selectfont\raggedright \textbf{Bold} is the lowest mean among the in-place methods. \texttt{.contiguous()} is the PyTorch baseline. The same cases on every GPU, measured by the same code as Table~\ref{tab:shapes}. A wrong answer never counts.}

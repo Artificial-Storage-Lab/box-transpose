@@ -106,20 +106,20 @@ presents the leader-based version.
 Some cells are already in their correct positions; for instance, a transpose
 never moves the diagonal of a square matrix.
 
-\textbf{The proposed method skips these cells, whereas a copy cannot.} Since
+\textbf{The proposed method skips these cells, whereas \texttt{.contiguous()} cannot.} Since
 \texttt{.contiguous()} builds a new tensor, it must write every position,
 including those that were already correct.
 
 Equation~(\ref{eq:moved}) counts the cells that remain in place and converts
 that count into the fraction of the tensor that a swap touches.
 
-This constitutes our entire cost model. A copy reads and writes every value,
+This constitutes our entire cost model. The PyTorch baseline reads and writes every value,
 so it always moves $2N$ values' worth of traffic. In the cases where our method
 is worth using, both methods move data at the same speed. Hence, the speed
 cancels out, and only the amount of data remains. As a result,
 Equation~(\ref{eq:moved}) gives our predicted running time as a fraction of
-the copy's running time. No quantity in it was measured on a GPU, and whenever
-it is below one, our method performs less work than the copy.
+the running time of \texttt{.contiguous()}. No quantity in it was measured on a GPU, and whenever
+it is below one, our method performs less work than \texttt{.contiguous()}.
 
 \input{sections/method/fig-weight}
 
@@ -188,10 +188,9 @@ $K_{max}$, which equals $\modelMaxSteps$. In that case, the caller falls back
 to \texttt{.contiguous()}. Since every swap rewrites the whole buffer, a long
 route would move several tensors' worth of data.
 
-It should be noted that the search is not what makes our method faster than a
-copy. As Section~\ref{sec:fixedpoints} shows, beating the copy requires a
+It should be noted that the search is not what makes our method faster than \texttt{.contiguous()}. As Section~\ref{sec:fixedpoints} shows, beating \texttt{.contiguous()} requires a
 single swap, and no search is needed to find one. Instead, the search matters
-for longer routes: although nothing beats a copy there, the search keeps our
+for longer routes: although nothing beats \texttt{.contiguous()} there, the search keeps our
 method ahead of the other in-place methods.
 
 \subsubsection{Plan Caching}
@@ -281,15 +280,15 @@ carried value, so the auxiliary memory is $O(1)$ registers per thread, or two
 \texttt{int32} values per cycle when the start list is used.
 
 \paragraph*{Full-Plan Complexity.}
-A plan of $K$ swaps moves at most $K$ copies' worth of data. Since $K$ never
+A plan of $K$ swaps moves at most $K$ times the traffic of \texttt{.contiguous()}. Since $K$ never
 exceeds $K_{max}$, applying a plan requires $O(N)$ data movement, which is the
-same order as a copy, but without a second buffer.
+same order as \texttt{.contiguous()}, but without a second buffer.
 
 \paragraph*{Lower Bound on Multi-Swap Plans.}
-Both the copy and our method are therefore $O(N)$, and it is the constant
+Both \texttt{.contiguous()} and our method are therefore $O(N)$, and it is the constant
 factor that decides which one is faster. Since $\gcd(R-1, C-1)$ is at most
 $\min(R, C) - 1$, Equation~(\ref{eq:moved}) is never below
 $1 - 1/\max(R,C)$. With every box size at least two, this means a single swap
-always moves at least $\modelMinMoved$ of a copy. Consequently, two swaps
-already move at least as much as a full copy, and only a plan with exactly one
+always moves at least $\modelMinMoved$ of the traffic of \texttt{.contiguous()}. Consequently, two swaps
+already move at least as much data as \texttt{.contiguous()}, and only a plan with exactly one
 swap can move less.

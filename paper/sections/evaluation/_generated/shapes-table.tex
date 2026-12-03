@@ -4,7 +4,7 @@
 \toprule
  & & & \multicolumn{5}{c}{Mean ms (median ms)} \\
 \cmidrule(lr){4-8}
-$D_{post}$ class & $D_{post}$ & Cases & Copy & Box (ours) & ITTPD & Gustavson & Gomez-Luna \\
+Class & $D_{post}$ & Cases & \texttt{.contiguous()} & Box (ours) & ITTPD & Gustavson & Gomez-Luna \\
 \midrule
 None & $1$ & 250 & 23.48 (9.04) & 1,581 (306.18) & \textbf{77.80 (41.40)} & 415.12 (203.54) & 201.04 (70.78) \\
 Short & 2--1{,}023 & 250 & 5.23 (2.61) & 1,535 (96.01) & \textbf{72.20 (37.27)} & 103.43 (16.25) & 74.21 (34.12) \\
@@ -14,4 +14,4 @@ Long & $\ge$\,65{,}536 & 250 & 3.54 (1.96) & \textbf{7.12 (5.27)} & 43.05 (23.89
 \end{tabular*}
 
 \vspace{1.5pt}
-\parbox{\linewidth}{\fontsize{6}{6.8}\selectfont\raggedright \textbf{Bold} is the lowest mean among the in-place methods. \textbf{Copy} is PyTorch \texttt{.contiguous()}, which is not in place and is shown as the baseline. Every method gave the right answer on every case. Each method is timed once with CUDA events after one warmup run. Our method runs on the leader kernel, which needs no cycle table. Classes hold equal numbers of cases by design, so they are reported separately and never pooled.}
+\parbox{\linewidth}{\fontsize{6}{6.8}\selectfont\raggedright \textbf{Bold} is the lowest mean among the in-place methods. \texttt{.contiguous()} is the PyTorch baseline, which is not in place and is shown as the baseline. Every method gave the right answer on every case. Each method is timed once with CUDA events after one warmup run. Our method runs on the leader kernel, which needs no cycle table. Classes hold equal numbers of cases by design, so they are reported separately and never pooled.}

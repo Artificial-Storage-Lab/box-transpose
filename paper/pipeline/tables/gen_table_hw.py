@@ -13,7 +13,7 @@ CASES = RAW / "hw_sample" / "cases.json"
 CLASSES = ("none", "short", "medium", "long")
 CLASS_LABEL = {"none": "None", "short": "Short", "medium": "Medium", "long": "Long"}
 METHODS = [
-    ("copy", "Copy", "contiguous_ms", None),
+    ("copy", "\\texttt{.contiguous()}", "contiguous_ms", None),
     ("box", "Box (ours)", "box_ms", "box_correct"),
     ("ittpd", "ITTPD", "ittpd_ms", "ittpd_correct"),
     ("gv", "Gustavson", "gv_apply_ms", "gv_correct"),
@@ -117,7 +117,7 @@ def main() -> None:
     body += ["\\bottomrule", "\\end{tabular*}"]
     body += notes([
         "\\textbf{Bold} is the lowest mean among the in-place methods. "
-        "\\textbf{Copy} is PyTorch \\texttt{.contiguous()}, shown as the baseline.",
+        "\\texttt{.contiguous()} is the PyTorch baseline.",
         "The same cases on every GPU, measured by the same code as "
         "Table~\\ref{tab:shapes}. A wrong answer never counts."
         + (" $^*$Averaged over the cases this method finished correctly." if any_partial else ""),

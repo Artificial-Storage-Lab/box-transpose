@@ -13,7 +13,7 @@ RESULTS = "shape_samples/results_nvidia_geforce_rtx_2070"
 CLASSES = ("none", "short", "medium", "long")
 CLASS_LABEL = {"none": "None", "short": "Short", "medium": "Medium", "long": "Long"}
 METHODS = [
-    ("copy", "Copy", "contiguous_ms", None),
+    ("copy", "\\texttt{.contiguous()}", "contiguous_ms", None),
     ("box", "Box (ours)", "box_ms", "box_correct"),
     ("ittpd", "ITTPD", "ittpd_ms", "ittpd_correct"),
     ("gv", "Gustavson", "gv_apply_ms", "gv_correct"),
@@ -76,7 +76,7 @@ def main() -> None:
         "\\toprule",
         " & & & \\multicolumn{5}{c}{Mean ms (median ms)} \\\\",
         "\\cmidrule(lr){4-8}",
-        "$D_{post}$ class & $D_{post}$ & Cases & "
+        "Class & $D_{post}$ & Cases & "
         + " & ".join(label for _, label, _, _ in METHODS) + " \\\\",
         "\\midrule",
         *body_rows,
@@ -84,7 +84,7 @@ def main() -> None:
         "\\end{tabular*}",
         *notes([
             "\\textbf{Bold} is the lowest mean among the in-place methods. "
-            "\\textbf{Copy} is PyTorch \\texttt{.contiguous()}, which is not in "
+            "\\texttt{.contiguous()} is the PyTorch baseline, which is not in "
             "place and is shown as the baseline.",
             "Every method gave the right answer on every case. Each method is "
             "timed once with CUDA events after one warmup run. Our method runs "

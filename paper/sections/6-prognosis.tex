@@ -11,7 +11,7 @@ from the perspective of algorithm analysis.
 
 \paragraph*{Routing of Unfavourable Cases.}
 When no back group survives, our method is about $\hardSmallSlowdown\times$
-slower than the copy, and the published in-place methods are several times
+slower than \texttt{.contiguous()}, and the published in-place methods are several times
 faster than ours (Section~\ref{sec:limits}). The same check on the shape that
 predicts this situation could be used to route those cases to one of the
 published methods. However, this router has not been built yet, and we report
@@ -53,7 +53,7 @@ transpositions, both of its index reorderings, its rule for choosing between
 them, and its partition and join step, each of which was checked against the
 worked examples in the original paper. Nevertheless, a reconstruction carries a
 risk that cannot be fully removed. Our reconstruction of ITTPD runs its on-chip
-path about ten times slower than a plain copy on these shapes, which may be a
+path about ten times slower than \texttt{.contiguous()} on these shapes, which may be a
 property of our reconstruction rather than of the published method. If so, our
 lead over ITTPD is smaller than we report.
 
@@ -86,7 +86,7 @@ records the hardware before it measures anything (Section~\ref{sec:hw}).
 \subsection{What We Learned from the Algorithm Analysis Perspective}
 
 \paragraph*{Exact Work Counts versus Asymptotic Order.}
-Both the copy and our method run in $\Theta(N)$ time, so asymptotic analysis
+Both \texttt{.contiguous()} and our method run in $\Theta(N)$ time, so asymptotic analysis
 cannot distinguish between them, whereas the exact count can.
 Equation~(\ref{eq:moved}) provides the constant in front of $N$, and that
 constant accounts for the entire speedup. On a machine bound by memory bandwidth, the
@@ -95,8 +95,7 @@ constant is the result.
 \paragraph*{The Role of Lower Bounds.}
 The analysis in Section~\ref{sec:complexity} showed that two swaps can never
 beat a single pass.
-This ended our search for better multi-swap routes as a means of beating the
-copy. The search still matters, but only in comparison with the other
+This ended our search for better multi-swap routes as a means of beating \texttt{.contiguous()}. The search still matters, but only in comparison with the other
 in-place methods.
 
 \paragraph*{Computational Hardness and Design Choices.}

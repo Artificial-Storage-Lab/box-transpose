@@ -80,15 +80,14 @@ quantities introduced in Section~\ref{sec:method}, both of which are computed
 from the shape before any data is touched.
 
 In the first case, the back group is large and the swap is a single small
-square block. Here, our method is faster than every other method, including the
-copy. It won \tierBeatsCases{} of \tierBeatsCases{} cases, with a median
+square block. Here, our method is faster than every other method, including \texttt{.contiguous()}. It won \tierBeatsCases{} of \tierBeatsCases{} cases, with a median
 speedup of \tierBeatsX{}$\times$. In the main experiment alone, our rule
 applies to \gateShare{}\% of the shapes and wins \gateWins{} of \gateCases{},
 which corresponds to a median speedup of \gateMedianX{}$\times$ and a best
 speedup of \gateBestX{}$\times$.
 
 In the second case, the back group is large but the swap does not qualify.
-Here, our method loses to the copy; nevertheless, it remains the best in-place
+Here, our method loses to \texttt{.contiguous()}; nevertheless, it remains the best in-place
 choice on \tierInplaceCases{} cases.
 
 In the third case, the back group is too small, and our method performs worst.
@@ -127,7 +126,7 @@ holds nothing, so its running time remains steady.
 
 Below $D_{post} = \shapeMedLo{}$, our method loses, and ITTPD has the lowest
 mean. This is the limitation described in Section~\ref{sec:limits}. It should
-also be noted that the copy is faster than every in-place method in every
+also be noted that \texttt{.contiguous()} is faster than every in-place method in every
 class, although it requires a second tensor.
 
 \input{sections/evaluation/tab-hw}
@@ -176,7 +175,7 @@ permutations. In \hardBigCases{} of them a back group survived, and our method
 was the best in-place method on \hardBigWins{} of those \hardBigCases{}. In
 the remaining \hardSmallCases{}, no back group survived, and our method was the
 worst in-place method on every one of them. Our method took \hardSmallBoxLo{}
-to \hardSmallBoxHi{}\,ms, while the copy took \hardSmallContLo{} to
+to \hardSmallBoxHi{}\,ms, while \texttt{.contiguous()} took \hardSmallContLo{} to
 \hardSmallContHi{}\,ms; in other words, our method was about
 $\hardSmallSlowdown\times$ slower.
 
@@ -192,16 +191,15 @@ back axes to leave untouched.
 
 As Section~\ref{sec:complexity} shows, a single swap always moves at least
 $\modelMinMoved$ of the tensor. Consequently, a route with two or more swaps
-moves at least as much data as a copy does. Our method is often still the best
-in-place choice in this situation, but it is not faster than copying, and a
+moves at least as much data as \texttt{.contiguous()} does. Our method is often still the best
+in-place choice in this situation, but it is not faster than \texttt{.contiguous()}, and a
 better search would not change that.
 
 \subsubsection{Accuracy of the Cost Model}
 
 The boundary was not fitted to the results. Equation~(\ref{eq:moved}) states
 that a swap of a $\modelMinMovedRows \times \modelMinMovedCols$ block moves
-$\modelMinMoved$ of the tensor, so it should take $\modelMinMoved$ of the
-copy's time. From rank \resRankLo{} to rank \resRankHi{}, the measured times
+$\modelMinMoved$ of the tensor, so it should take $\modelMinMoved$ of the time of \texttt{.contiguous()}. From rank \resRankLo{} to rank \resRankHi{}, the measured times
 agree with that value, with an error of about $\modelErrIn\%$ inside the
 region.
 
@@ -216,7 +214,7 @@ The measurements agree with the analysis of Section~\ref{sec:complexity} in
 three respects, which are discussed below.
 
 \paragraph*{Predictive Accuracy of the Cost Model.}
-Section~\ref{sec:complexity} showed that only a single swap can beat the copy,
+Section~\ref{sec:complexity} showed that only a single swap can beat \texttt{.contiguous()},
 and only by the fraction of fixed cells. In every data set in this report,
 every case in which our method beat \texttt{.contiguous()} was a single swap.
 Inside the region we claim, the measured ratio was within about
@@ -230,7 +228,7 @@ case. What breaks down
 for a short back group is the speed at which those bytes move. When $D_{post}$
 is small, each value carried is only a few bytes on its own, the memory system
 wastes most of each cache line, and the time per byte rises far above that of
-the copy. In other words, the count of bytes remains correct, but the time per
+\texttt{.contiguous()}. In other words, the count of bytes remains correct, but the time per
 byte does not.
 
 \paragraph*{Worst-Case Stability.}

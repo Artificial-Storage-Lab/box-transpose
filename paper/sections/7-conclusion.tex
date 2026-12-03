@@ -16,7 +16,7 @@ exactly once while keeping only a few registers per thread
 The proposed method was evaluated on \resCases{} sampled shapes at ranks
 \resRankLo{} to \resRankHi{}, as well as on \hardCases{} randomly chosen
 permutations. In every case, it found a working plan and produced the correct
-result. It used \resBoxAux{} bytes of scratch space, whereas a copy would have
+result. It used \resBoxAux{} bytes of scratch space, whereas \texttt{.contiguous()} would have
 required a second tensor of \resTensorMB{}\,MB.
 
 When a permutation leaves a group of axes at the back untouched, our method is
@@ -25,11 +25,11 @@ and Gustavson on \resWinIttpd{}, \resWinGl{} and \resWinGv{} of their cases,
 respectively.
 
 When the swap is, in addition, a single small square block, our method
-outperforms PyTorch's own copy, running \tierBeatsX{}$\times$ faster. The
+outperforms PyTorch's own \texttt{.contiguous()}, running \tierBeatsX{}$\times$ faster. The
 reason is simple: our method skips the cells that are already in the right
-place, which a copy cannot do. Equation~(\ref{eq:moved}) counts those cells
+place, which \texttt{.contiguous()} cannot do. Equation~(\ref{eq:moved}) counts those cells
 exactly, and Section~\ref{sec:complexity} shows that only a single swap can
-beat a copy.
+beat \texttt{.contiguous()}.
 
 Both conditions are evaluated from the shape before any data is touched, and
 no quantity in the cost model was measured on a GPU. Moreover, on

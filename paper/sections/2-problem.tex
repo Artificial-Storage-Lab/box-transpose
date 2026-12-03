@@ -21,7 +21,7 @@ tensor's axes. The task is to leave the result, which is exactly what
 the original tensor.
 
 We measure cost as the number of bytes moved through global memory, counting
-both reads and writes. A copy reads every value once and writes every value
+both reads and writes. The PyTorch baseline reads every value once and writes every value
 once, so it moves $2eN$ bytes. In addition, it needs a second buffer of $eN$
 bytes. Any memory used beyond the tensor's own buffer is referred to as
 \emph{auxiliary} memory.
@@ -32,7 +32,7 @@ bytes. Any memory used beyond the tensor's own buffer is referred to as
 The following assumptions are made in order to conduct this work:
 
 \begin{itemize}
-\item \emph{Bandwidth bound.} Both the copy and our swaps are limited by memory
+\item \emph{Bandwidth bound.} Both \texttt{.contiguous()} and our swaps are limited by memory
   bandwidth, and they achieve the same bandwidth when each value they move is
   a sufficiently long run of neighbouring bytes. Hence, running time is
   proportional to the number of bytes moved. Section~\ref{sec:limits} measures
@@ -71,7 +71,7 @@ a transpose never moves the diagonal of a square matrix. It is a known result
 from number theory that a transpose leaves exactly
 $\gcd(R-1,\,C-1) + 1$ of the $RC$ positions where they are. A cell that is
 already in place requires neither a read nor a write, so the swap only needs to
-move the remaining cells. Consequently, the fraction of a copy's traffic that
+move the remaining cells. Consequently, the fraction of the traffic of \texttt{.contiguous()} that
 one swap moves is
 \begin{equation}
 \mathit{moved}(R,C) = 1 - \frac{\gcd(R-1,\,C-1) + 1}{RC} .
@@ -79,7 +79,7 @@ one swap moves is
 \end{equation}
 No quantity in Equation~(\ref{eq:moved}) is measured. Under the bandwidth
 assumption, it also gives the predicted running time of the swap as a fraction
-of the running time of the copy.
+of the running time of \texttt{.contiguous()}.
 
 \paragraph*{Problem Statement.}
 Given a tensor shape and a permutation $\pi$, the problem has two halves:

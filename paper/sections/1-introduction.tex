@@ -23,7 +23,7 @@ value into its correct position, and then releases the original tensor.
 
 \subsection{Motivation}
 
-While the copy is in progress, both tensors must be resident in memory at the
+While \texttt{.contiguous()} is running, both tensors must be resident in memory at the
 same time. Hence, a tensor of $B$ bytes requires at least $2B$ bytes of memory:
 the original must remain until it has been fully read, and the new tensor must
 exist so that it can be written. This requirement is inherent to copying and
@@ -36,7 +36,7 @@ document notes that some communication routines do not accept such tensors,
 and that the usual workarounds either make a full copy or require a buffer as
 large as the data itself.
 
-Moreover, the copy introduces a second problem. It is a large allocation with
+Moreover, \texttt{.contiguous()} introduces a second problem. It is a large allocation with
 a short lifetime, and it occurs in the middle of computation that already
 consumes a great deal of memory. Prior work has shown that this allocation
 pattern leads to fragmentation~\cite{rajbhandari2020zero}: enough memory is
@@ -47,7 +47,7 @@ large block fails.
 
 This report investigates whether a tensor's layout can be fixed \emph{in
 place}, that is, inside the tensor's own buffer, with almost no auxiliary
-memory, and fast enough to serve as a replacement for the copy.
+memory, and fast enough to serve as a replacement for \texttt{.contiguous()}.
 
 Our proposed method breaks the reordering into a sequence of small swaps. Each
 swap exchanges two neighbouring groups of axes and is equivalent to a batched
@@ -74,7 +74,7 @@ The contributions of this project are summarized as follows:
   search is affordable at the ranks that occur in practice.
 \item A complexity analysis of both the planner and the kernels is provided
   (Section~\ref{sec:complexity}), together with a lower bound that shows when
-  an in-place method can do less work than any copy.
+  an in-place method can do less work than \texttt{.contiguous()}.
 \item An evaluation is conducted on sampled shapes against
   \texttt{.contiguous()} and three published in-place methods, and it is
   repeated on \hwGPUsPhrase{}.
@@ -83,7 +83,7 @@ The contributions of this project are summarized as follows:
 Performing this operation in place is not a new idea, and
 Section~\ref{sec:related} reviews the earlier work. Two aspects of this report,
 however, are new. In more than two dimensions, the proposed method can do
-\emph{less work than a copy}. Furthermore, the cases in which this happens can
+\emph{less work than \texttt{.contiguous()}}. Furthermore, the cases in which this happens can
 be identified from the shape alone, before any data is touched.
 
 \subsection{Related Work}
@@ -137,7 +137,7 @@ Fertin and Rusu~\cite{bulteau2012transpositions} later proved that this problem
 is NP-hard. Since a box swap is a transposition of the axis order, our planning
 problem is closely related to theirs.
 
-\paragraph*{Out-of-Place Copying.}
+\paragraph*{The PyTorch Baseline.}
 The operation we aim to replace is PyTorch's own
 \texttt{.contiguous()}~\cite{pytorch_contiguous_2016,pytorch_2x}. It is fast
 and parallelizes perfectly on a GPU, but it pays for this with a second tensor.

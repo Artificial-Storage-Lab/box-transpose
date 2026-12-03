@@ -62,9 +62,9 @@ method that fixes the layout in place. A shortest-path search breaks the
 permutation into swaps of neighbouring groups of axes, and each swap is a
 batched matrix transpose that is carried out by following its cycles. The only
 auxiliary memory required is the list of positions at which the cycles start.
-Moreover, whereas a copy must write every value, including those already in
+Moreover, whereas \texttt{.contiguous()} must write every value, including those already in
 the right place, box transpose skips them. Hence, box transpose can move less
-than the whole tensor, which a copy never can. The amount it moves follows
+than the whole tensor, which \texttt{.contiguous()} never can. The amount it moves follows
 from the shape through a single line of arithmetic, which predicts the speedup
 over \texttt{.contiguous()} before any data is touched and without any
 constant measured on a GPU; the prediction lies within about \modelErrIn\% of
@@ -78,10 +78,10 @@ the median case. Against three published in-place methods, it was faster on
 \resWinIttpd{}, \resWinGl{} and \resWinGv{} of \resCases{} cases, by
 \methTabIttpdX{}$\times$ to \methTabGvX{}$\times$ in the median. When the
 permutation leaves a large group of axes at the back untouched, a check on the
-shape identifies the cases in which box transpose beats the copy itself; it won
+shape identifies the cases in which box transpose beats \texttt{.contiguous()} itself; it won
 all \gateCases{} of them, running \gateMedianX{}$\times$ faster in the median.
 When that group is too small, box transpose is about
-\hardSmallSlowdown{}$\times$ slower than the copy, and the same check predicts
+\hardSmallSlowdown{}$\times$ slower than \texttt{.contiguous()}, and the same check predicts
 this in advance. Finally, on \hwGPUsPhrase{}, its mean and worst-case times
 remain the lowest among the in-place methods when that group is large.
 \end{abstract}

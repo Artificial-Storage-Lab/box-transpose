@@ -76,13 +76,13 @@ def main() -> None:
         "\\toprule",
         " & & \\multicolumn{3}{c}{Median ms} & \\multicolumn{2}{c}{Box faster than} \\\\",
         "\\cmidrule(lr){3-5}\\cmidrule(lr){6-7}",
-        "Regime & Cases & Box & Copy & Best other & Copy & Best other \\\\",
+        "Regime & Cases & Box & \\texttt{.contiguous()} & Best other & \\texttt{.contiguous()} & Best other \\\\",
         "\\midrule",
         *body_rows,
         "\\bottomrule",
         "\\end{tabular*}",
         *notes([
-            "\\textbf{Copy} is PyTorch \\texttt{.contiguous()}. "
+            "\\texttt{.contiguous()} is the PyTorch baseline. "
             "\\textbf{Best other} is whichever in-place method was fastest on "
             "that case. Both tests are worked out from the shape before any "
             "data is touched.",
