@@ -51,19 +51,20 @@ def main() -> None:
     body = [
         "\\begin{tabular}{lrrrr}",
         "\\toprule",
-        "Method & Median & Median aux & Peak aux & Box wins \\\\",
+        "Method & \\makecell[r]{Median\\\\time (ms)} & \\makecell[r]{Median extra\\\\memory} & \\makecell[r]{Peak extra\\\\memory} & \\makecell[r]{Box faster\\\\on} \\\\",
         "\\midrule",
         *body_rows,
         "\\bottomrule",
         "\\end{tabular}",
         *notes([
-            "Middle-of-the-range values over every case, with no routing: we "
-            "run our method on all of them, including the ones our own rule "
-            "would turn away.",
-            "\\textbf{Box wins} counts cases where box transpose is faster "
-            "than that method. Against \\texttt{.contiguous()} that count is "
-            "low here precisely because no routing is applied; "
-            "Section~\\ref{sec:gate} reports it under the gate.",
+            "\\textbf{Median time} is the median running time over all cases. "
+            "\\textbf{Extra memory} is the memory a method needs beyond the "
+            "tensor itself: the median over all cases, and the largest single "
+            "case (peak). Our method runs on every case.",
+            "\\textbf{Box faster on} counts the cases where our method is "
+            "faster than that method. Against \\texttt{.contiguous()} the "
+            "count is low because every case is included; "
+            "Section~\\ref{sec:gate} separates the cases where we win.",
             "ITTPD's memory figure comes from its own planner, not from "
             "watching the allocator. On these shapes every block fits in fast "
             "on-chip memory, so it never asks for anything global.",

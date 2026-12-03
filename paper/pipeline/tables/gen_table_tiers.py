@@ -49,9 +49,9 @@ def main() -> None:
         return min(c.values()) if c else None
 
     LABELS = [
-        ("beats", "$D_{post}\\!\\ge\\!\\tau$, one small square swap"),
-        ("inplace", "$D_{post}\\!\\ge\\!\\tau$, otherwise"),
-        ("small", "$D_{post}\\!<\\!\\tau$"),
+        ("beats", "$D_{post}\\!\\ge\\!\\gateMinDpost$, one small square swap"),
+        ("inplace", "$D_{post}\\!\\ge\\!\\gateMinDpost$, otherwise"),
+        ("small", "$D_{post}\\!<\\!\\gateMinDpost$"),
     ]
     body_rows = []
     for key, label in LABELS:
@@ -74,7 +74,7 @@ def main() -> None:
     body = [
         "\\begin{tabular*}{\\linewidth}{@{\\extracolsep{\\fill}}lrrrrrr@{}}",
         "\\toprule",
-        " & & \\multicolumn{3}{c}{Median ms} & \\multicolumn{2}{c}{Box faster than} \\\\",
+        " & & \\multicolumn{3}{c}{Median time (ms)} & \\multicolumn{2}{c}{Box faster than} \\\\",
         "\\cmidrule(lr){3-5}\\cmidrule(lr){6-7}",
         "Regime & Cases & Box & \\texttt{.contiguous()} & Best other & \\texttt{.contiguous()} & Best other \\\\",
         "\\midrule",
@@ -84,12 +84,13 @@ def main() -> None:
         *notes([
             "\\texttt{.contiguous()} is the PyTorch baseline. "
             "\\textbf{Best other} is whichever in-place method was fastest on "
-            "that case. Both tests are worked out from the shape before any "
-            "data is touched.",
+            "that case. \\gateMinDpost{} values is the trailing-run length above "
+            "which the memory system reads a run efficiently. Both conditions "
+            "are worked out from the shape before any data is touched.",
             "The last row is where our method falls down: a permutation that "
             "moves the innermost axis forces a swap with $D_{post}=1$, each "
             "value we move is then a lone number, and the published in-place "
-            "methods are faster. We report this rather than route around it.",
+            "methods are faster. We report this limitation as it is.",
         ]),
     ]
     emit_table(generated("evaluation") / "tiers-table.tex", SRC, NOTE, body)

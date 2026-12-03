@@ -9,14 +9,6 @@ from the perspective of algorithm analysis.
 
 \subsection{Milestones Not Completed}
 
-\paragraph*{Routing of Unfavourable Cases.}
-When no back group survives, our method is about $\hardSmallSlowdown\times$
-slower than \texttt{.contiguous()}, and the published in-place methods are several times
-faster than ours (Section~\ref{sec:limits}). The same check on the shape that
-predicts this situation could be used to route those cases to one of the
-published methods. However, this router has not been built yet, and we report
-the gap rather than hide it.
-
 \paragraph*{Planning at High Rank.}
 Algorithm~\ref{alg:plan} is exact, and Section~\ref{sec:complexity} shows
 that this exactness costs up to $r!$ vertices. The common cases need only one swap, so
@@ -69,7 +61,7 @@ axis surrounded by very small axes.
 
 \paragraph*{Removal of Tuned Constants.}
 An earlier version of this work relied on three quantities measured on a
-single GPU: a throughput knee, a routing cutoff, and an average bandwidth. Each
+single GPU: a throughput knee, a search cutoff, and an average bandwidth. Each
 of them tied the method to that particular GPU, and removing them required
 finding the reason behind each one. The bandwidth cancelled out of the ratio,
 and the knee became a question about the shape. The cutoff was eliminated

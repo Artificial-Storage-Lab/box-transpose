@@ -73,45 +73,53 @@ def main() -> None:
     def pick(sweep):
         return sorted((r for r in data if r["sweep"] == sweep), key=lambda r: (r["rank"], r["N"]))
 
-    W, H = 504.0, 150.0
-    pad, sep = 5.0, 5.0
-    pw = (W - 2 * pad - 2 * sep) / 3
-    ph = H - 2 * pad - 14.0
-    py0 = pad + 14.0
-    titles = [f"(a) Growing $N$, rank {pick('size')[0]['rank']}",
-              f"(b) Growing rank, $N \\approx {pick('rank')[0]['N'] / 1e6:.0f}$M",
-              "(c) One-time planning, same tensors as (b)"]
     size, rank = pick("size"), pick("rank")
     repeats = size[0]["repeats"]
     assert all(r["repeats"] == repeats for r in data), "one repeat count is stated for every point"
-    notes = [f"{len(size)} shapes, $N$ from {size[0]['N']:,} to {size[-1]['N'] / 1e9:.2f}B",
-             f"{len(rank)} shapes, $N = {rank[0]['N']:,}$".replace(",", "{,}"),
-             f"{len(rank)} shapes, planning timed once each"]
+    size_note = f"{len(size)} shapes, $N$ from {size[0]['N']:,} to {size[-1]['N'] / 1e9:.2f}B"
+    rank_note = f"{len(rank)} shapes, $N = {rank[0]['N']:,}$".replace(",", "{,}")
+    panels = [
+        (f"(a) Growing $N$, rank {size[0]['rank']}", size_note),
+        ("(b) One-time planning, same tensors as (a)", size_note + ", timed once each"),
+        (f"(c) Growing rank, $N \\approx {rank[0]['N'] / 1e6:.0f}$M", rank_note),
+        ("(d) One-time planning, same tensors as (c)", f"{len(rank)} shapes, timed once each"),
+    ]
+
+    W, pad, sep, legend_h = 504.0, 5.0, 5.0, 14.0
+    pw, ph = (W - 2 * pad - sep) / 2, 118.0
+    H = 2 * pad + legend_h + 2 * ph + sep
+    origins = [(pad, pad + legend_h + ph + sep), (pad + pw + sep, pad + legend_h + ph + sep),
+               (pad, pad + legend_h), (pad + pw + sep, pad + legend_h)]
     body = []
     axes = []
-    for n, (title, note) in enumerate(zip(titles, notes)):
-        px = pad + n * (pw + sep)
-        body += panel(px, py0, pw, ph, title)
-        body += label(px + 4.5, py0 + ph - 14.5, note, font=SMALL, anchor="north west", color="fgrey!80!black")
-        axes.append((px + 34.0, py0 + 25.0, pw - 42.0, ph - 52.0))
+    for (px, py), (title, note) in zip(origins, panels):
+        body += panel(px, py, pw, ph, title)
+        body += label(px + 4.5, py + ph - 14.5, note, font=SMALL, anchor="north west", color="fgrey!80!black")
+        axes.append((px + 36.0, py + 25.0, pw - 46.0, ph - 52.0))
+
+    plan_ylim, plan_ticks = (0.01, 300), [0.01, 1, 100]
+    n_ticks = [10**k for k in (2, 4, 6, 8, 10)]
+    ranks = [r["rank"] for r in rank]
 
     a = Axes(*axes[0], xlim=(10**2, 10**10), ylim=(0.003, 1000), logx=True)
-    body += a.frame([10**k for k in (2, 4, 6, 8, 10)], [0.01, 1, 100], pow10, ms,
-                    "elements $N$", f"time, median of {repeats} runs (ms)")
-    body += a.series([(r["N"], r["box_ms"]) for r in pick("size")], OURS)
-    body += a.series([(r["N"], r["contiguous_ms"]) for r in pick("size")], BASELINE)
+    body += a.frame(n_ticks, [0.01, 1, 100], pow10, ms, "elements $N$", f"time, median of {repeats} runs (ms)")
+    body += a.series([(r["N"], r["box_ms"]) for r in size], OURS)
+    body += a.series([(r["N"], r["contiguous_ms"]) for r in size], BASELINE)
 
-    b = Axes(*axes[1], xlim=(2.7, 6.3), ylim=(0.8, 60), logx=False)
-    ranks = [r["rank"] for r in pick("rank")]
-    body += b.frame(ranks, [1, 10], str, ms, "tensor rank", f"time, median of {repeats} runs (ms)")
-    body += b.series([(r["rank"], r["box_ms"]) for r in pick("rank")], OURS)
-    body += b.series([(r["rank"], r["contiguous_ms"]) for r in pick("rank")], BASELINE)
+    b = Axes(*axes[1], xlim=(10**2, 10**10), ylim=plan_ylim, logx=True)
+    body += b.frame(n_ticks, plan_ticks, pow10, ms, "elements $N$", "planning time, one run (ms)")
+    body += b.series([(r["N"], r["box_plan_ms"]) for r in size], OURS)
 
-    c = Axes(*axes[2], xlim=(2.7, 6.3), ylim=(0.01, 300), logx=False)
-    body += c.frame(ranks, [0.01, 1, 100], str, ms, "tensor rank", "planning time, one run (ms)")
-    body += c.series([(r["rank"], r["box_plan_ms"]) for r in pick("rank")], OURS)
+    c = Axes(*axes[2], xlim=(2.7, 6.3), ylim=(0.8, 60), logx=False)
+    body += c.frame(ranks, [1, 10], str, ms, "tensor rank", f"time, median of {repeats} runs (ms)")
+    body += c.series([(r["rank"], r["box_ms"]) for r in rank], OURS)
+    body += c.series([(r["rank"], r["contiguous_ms"]) for r in rank], BASELINE)
 
-    ky, kx = 7.5, 175.0
+    d = Axes(*axes[3], xlim=(2.7, 6.3), ylim=plan_ylim, logx=False)
+    body += d.frame(ranks, plan_ticks, str, ms, "tensor rank", "planning time, one run (ms)")
+    body += d.series([(r["rank"], r["box_plan_ms"]) for r in rank], OURS)
+
+    ky, kx = 9.5, 175.0
     body += line(kx, ky, kx + 16, ky, lw=1.0, color=OURS)
     body += [f"\\draw[{OURS},fill={OURS}] ({kx + 8:.2f},{ky:.2f}) circle (1.7pt);"]
     body += label(kx + 19, ky, "Box (ours)", font=SMALL, anchor="west")

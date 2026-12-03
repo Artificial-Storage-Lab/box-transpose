@@ -11,10 +11,13 @@
 % than \small-ing the type further.
 \begin{table*}[!t]
 \centering
-\caption{\capheadline{Every method, every case, no routing.}
-\methTabCases{} shape and permutation pairs at ranks \resRankLo{}--\resRankHi{},
-\resTensorMB{}\,MB per tensor, on a \resDevice{}. Our method is run on all of
-them, including those that our own rule would reject.}
+\caption{\capheadline{Every method on every case of the main experiment.}
+The \methTabCases{} shape and permutation pairs of Section~\ref{sec:setup}, at
+ranks \resRankLo{}--\resRankHi{}, \resTensorMB{}\,MB per tensor, on a
+\resDevice{}. Every case leaves a trailing run of at least \resMinDpost{}
+values untouched, the regime our method is designed for; Table~\ref{tab:tiers}
+breaks the results down by shape. For each method, the table gives the median
+running time and the extra memory it needs beyond the tensor itself.}
 \label{tab:methods}
 \small
 \begin{minipage}{0.72\linewidth}

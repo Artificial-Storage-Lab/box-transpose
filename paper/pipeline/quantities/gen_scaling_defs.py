@@ -27,8 +27,11 @@ def main() -> None:
     assert max(big) / min(big) < 1.2, "the prose says the ratio is flat at large N"
     plan_size = [r["box_plan_ms"] for r in size]
     assert max(plan_size) < 1, "the prose says planning stays under a millisecond at every size"
+    assert max(plan_size) / min(plan_size) < 2, "the prose says planning time does not grow with N"
     plan_rank = [r["box_plan_ms"] for r in rank]
     assert plan_rank == sorted(plan_rank), "the prose says planning time grows with rank"
+    steps = [later / earlier for earlier, later in zip(plan_rank, plan_rank[1:])]
+    assert all(5 < step < 20 for step in steps), "the prose says about an order of magnitude per added axis"
     assert all(r["last_dim"] % 2 == 1 for r in data), "the prose says every trailing run is odd"
 
     emit_defs(generated("evaluation") / "scaling.defs.tex", SRC, NOTE, {
@@ -45,6 +48,7 @@ def main() -> None:
         "scTrailing": tex_int(rank[0]["last_dim"]),
         "scBigLo": f"{min(big):.1f}",
         "scBigHi": f"{max(big):.1f}",
+        "scPlanSizeMin": f"{min(plan_size):.2f}",
         "scPlanSizeMax": f"{max(plan_size):.2f}",
         "scPlanRankLo": f"{min(plan_rank):.2f}",
         "scPlanRankHi": f"{max(plan_rank):.0f}",

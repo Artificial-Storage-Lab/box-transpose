@@ -5,11 +5,13 @@
 \begin{table*}[!t]
 \centering
 \caption{\capheadline{Three cases, and who wins each.}
-Both sweeps combined, divided according to the two quantities from
-Section~\ref{sec:method}. Here, $\tau$ denotes how long a run must be before
-the memory system reads it efficiently, namely \gateMinDpost{} values. The
-first row is where our method beats \texttt{.contiguous()}, and the last row is where our
-method is the wrong tool.}
+This table combines the \resCases{} cases of Table~\ref{tab:methods} with the
+\hardCases{} randomly chosen permutations of Section~\ref{sec:limits}, and
+divides all of them by two properties of the shape: whether the trailing run
+$D_{post}$ reaches \gateMinDpost{} values, the length above which the memory
+system reads a run efficiently, and whether the plan is a single small square
+swap. The first row is where our method beats \texttt{.contiguous()}, and the
+last row is where our method is the wrong tool.}
 \label{tab:tiers}
 \small
 \input{sections/evaluation/_generated/tiers-table.tex}%

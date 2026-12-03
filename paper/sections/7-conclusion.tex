@@ -46,16 +46,27 @@ runs prevent vectorized memory accesses.
 When these conditions fail, our method is the slowest of those we compared.
 This occurs when the permutation moves the innermost axis, in which case our
 method is about $\hardSmallSlowdown\times$ slower. We report this limitation
-rather than route around it.
+as it is.
 
 \subsection{Future Work Directions}
 
 Several directions remain for future work:
 
 \begin{itemize}
-\item \emph{Adaptive routing.} Cases with no back group could be sent to the fastest
-  published in-place method, using the same check on the shape that already
-  predicts them.
+\item \emph{Adaptive method selection.} The check on the shape that already
+  predicts where our method wins could be used to select a method per shape:
+  our method when a long trailing run survives, and the fastest published
+  in-place method when it does not. This would remove the slowdown of
+  Section~\ref{sec:limits} while keeping the gains elsewhere.
+\item \emph{Alias safety.} Since our method rewrites the tensor's own storage,
+  it is only safe when no other tensor shares that storage. In PyTorch,
+  however, views created by operations such as \texttt{permute} or slicing
+  often share storage with the original tensor, and mutating that storage in
+  place would silently change them as well. A compiler-based solution, such as
+  an alias analysis performed on the computation graph (for instance, within
+  \texttt{torch.compile}), could guarantee that no two live tensors share the
+  same storage before the in-place conversion is applied, and fall back to
+  \texttt{.contiguous()} otherwise.
 \item \emph{Target-directed planning.} The exhaustive search could be replaced
   with A*, guided by a lower bound on the bytes that remain to be moved, so
   that ranks well above \resRankHi{} can be planned quickly. Since the

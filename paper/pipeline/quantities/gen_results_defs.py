@@ -5,7 +5,7 @@ import importlib.util
 import json
 import sys
 
-from _q import ROOT, emit_defs, generated, median, rows, tex_int
+from _q import ROOT, emit_defs, generated, median, rows, tex_int, word
 
 SRC = "quantities/gen_results_defs.py"
 NOTE = "Regenerate after any change to raw_data/dpost_sweep/ or raw_data/hard_perms/."
@@ -78,8 +78,25 @@ def main() -> None:
     small_box = [r["box_ms"] for r in small if r.get("box_ms")]
     small_cont = [r["contiguous_ms"] for r in small if r.get("contiguous_ms")]
 
+    import re
+    sweep_script = (ROOT / "experiments" / "dpost_sweep" / "run.py").read_text()
+    shapes_per_rank = int(re.search(r"^SHAPES_PER_RANK = (\d+)", sweep_script, re.M).group(1))
+    min_dpost = 1 << int(re.search(r"^D_POST_MIN = 1 << (\d+)", sweep_script, re.M).group(1))
+    assert all(r["d_post"] >= min_dpost for r in sweep), "a main-sweep case is below the stated trailing run"
+    square = [r for r in sweep if r.get("stratum", "").startswith("square")]
+    sides = sorted({r["shape"][0] for r in square})
+    assert all(r["shape"][0] == r["shape"][1] for r in square)
+    per_rank = {k: sum(1 for r in sweep if r["rank"] == k) for k in ranks}
+
     emit_defs(generated("evaluation") / "results.defs.tex", SRC, NOTE, {
         "resCases": tex_int(len(sweep)),
+        "resShapesPerRank": word(shapes_per_rank),
+        "resMinDpost": tex_int(min_dpost),
+        "resSquareSides": ", ".join(f"${s}\\!\\times\\!{s}$" for s in sides[:-1]) + f" and ${sides[-1]}\\!\\times\\!{sides[-1]}$",
+        "resSampledCases": tex_int(len(sweep) - len(square)),
+        "resSquareCases": tex_int(len(square)),
+        "resPerRankLo": tex_int(min(per_rank.values())),
+        "resPerRankHi": tex_int(max(per_rank.values())),
         "resRankLo": str(min(ranks)),
         "resRankHi": str(max(ranks)),
         "resElements": tex_int(n),

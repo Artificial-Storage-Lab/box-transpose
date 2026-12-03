@@ -30,9 +30,19 @@ discarded, since such an axis can be moved anywhere without touching a byte.
 The main experiment consists of \resCases{} cases at ranks \resRankLo{} to
 \resRankHi{}. Every tensor holds \resElements{} float32 values, which amounts
 to \resTensorMB{}\,MB, and all cases were run on a \resDevice{}.
-Section~\ref{sec:hw} repeats a sample of these cases on \hwGPUsPhrase{}. Each
-shape is paired with a permutation that leaves a group of axes at the back
-untouched, which is the situation the proposed method is designed for.
+Section~\ref{sec:hw} repeats a sample of these cases on \hwGPUsPhrase{}.
+
+The number of cases is not a chosen target but the result of a fixed sampling
+rule. For each rank, we drew \resShapesPerRank{} random shapes from
+Equation~(\ref{eq:shapes}) and paired each with up to two permutations that
+leave a trailing run of at least \resMinDpost{} values untouched, which is the
+situation the proposed method is designed for. Pairs whose trailing run fell
+below that length were discarded. To each rank, we then added up to three
+shapes whose swap is a \resSquareSides{} square block, since those are the
+cases in which our method can beat \texttt{.contiguous()}. This rule produced
+\resSampledCases{} sampled cases and \resSquareCases{} square-block cases,
+between \resPerRankLo{} and \resPerRankHi{} per rank, for \resCases{} in
+total. Rank~2 contributes none, since a rank-2 swap leaves no trailing run.
 
 In addition, a second experiment was conducted with \hardCases{} randomly
 chosen permutations. This experiment covers the situations the proposed method
@@ -53,9 +63,12 @@ experiments, and it did not reject any case.
 
 \subsubsection{Comparison with Existing Methods}
 
-Table~\ref{tab:methods} reports all \methTabCases{} cases. No routing was used
-in this experiment; that is, our method was run even on the cases that our own
-rule would skip.
+Table~\ref{tab:methods} reports all \methTabCases{} cases. It should be noted
+that every one of these cases leaves a trailing run of at least
+\resMinDpost{} values untouched, so the table reflects the regime our method
+is designed for; it is an overall observation, and
+Section~\ref{sec:gate} breaks the results down by shape. Our method was run on
+every case.
 
 In the median case, our method is \methTabIttpdX{}$\times$ faster than ITTPD,
 \methTabGlX{}$\times$ faster than Gomez-Luna, and \methTabGvX{}$\times$ faster
@@ -75,9 +88,11 @@ method wins on speed but not on memory, and we do not claim otherwise.
 \subsubsection{Performance by Shape Category}
 \label{sec:gate}
 
-Table~\ref{tab:tiers} divides both experiments according to the two
-quantities introduced in Section~\ref{sec:method}, both of which are computed
-from the shape before any data is touched.
+Table~\ref{tab:methods} showed the overall picture for long trailing runs.
+Table~\ref{tab:tiers} takes a closer look: it adds the \hardCases{} randomly
+chosen permutations, many of which move the last axis, and divides all cases
+according to the two quantities introduced in Section~\ref{sec:method}, both
+of which are computed from the shape before any data is touched.
 
 In the first case, the back group is large and the swap is a single small
 square block. Here, our method is faster than every other method, including \texttt{.contiguous()}. It won \tierBeatsCases{} of \tierBeatsCases{} cases, with a median
@@ -196,16 +211,26 @@ linearly with the tensor size, as the baseline does, but with a larger
 constant. For small tensors, the trailing run is also short, which places
 these shapes in the weak regime of Section~\ref{sec:limits}; their times vary
 irregularly with the cycle structure of each shape and should not be read as a
-size trend. Planning takes at most \scPlanSizeMax{}\,ms at every size, since it
-depends only on the rank and not on the data.
+size trend.
 
 \paragraph*{Tensor rank.}
 With the size fixed, our method is \scRankLoX{}--\scRankHiX{}$\times$ slower
-than \texttt{.contiguous()}. As the rank increases, the plan grows from
-\scSwapsLo{} to \scSwapsHi{} swaps, and the planning time grows from
-\scPlanRankLo{}\,ms to \scPlanRankHi{}\,ms, which is consistent with the
-exponential bound of Section~\ref{sec:complexity}. Since the plan is cached,
-this cost is paid only once per shape and permutation.
+than \texttt{.contiguous()}, and the plan grows from \scSwapsLo{} to
+\scSwapsHi{} swaps as the rank increases.
+
+\paragraph*{Planning cost.}
+The two sweeps show that planning cost depends on the rank but not on the
+tensor size. Across the size sweep, planning took between \scPlanSizeMin{} and
+\scPlanSizeMax{}\,ms, from \scSizeLo{} elements all the way to
+\scSizeHiB{}~billion, because the search only examines the shape and never
+touches the data (Figure~\ref{fig:scaling}b). Across the rank sweep, in contrast, planning grew from
+\scPlanRankLo{}\,ms at rank \scRankLo{} to \scPlanRankHi{}\,ms at rank
+\scRankHi{}, about an order of magnitude for every added axis
+(Figure~\ref{fig:scaling}d). This growth follows from the size of the search:
+the graph has up to $r!$ orderings of the axes, and each ordering has
+$O(r^{3})$ possible swaps (Section~\ref{sec:complexity}). Since the plan
+depends only on the shape and the permutation, it is computed once and cached,
+so this cost is paid once rather than on every call.
 
 \paragraph*{Why the gap is large here.}
 Our method is slower than the baseline on these shapes for two reasons. First,
@@ -243,8 +268,8 @@ $\hardSmallSlowdown\times$ slower.
 
 Our method still completes, and it still requires no extra memory. In this
 regime, however, the published in-place methods are several times faster than
-ours. A practical system would route these cases to one of them; we have not
-built such a router, and we report the gap rather than hide it.
+ours. We report this gap as it is; Section~\ref{sec:conclusion} discusses
+how it could be closed in future work.
 
 Rank~2 always falls into this group, since a plain matrix transpose has no
 back axes to leave untouched.

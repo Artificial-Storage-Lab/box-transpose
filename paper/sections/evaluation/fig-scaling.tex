@@ -5,10 +5,12 @@
 \input{sections/evaluation/_generated/scaling-fig.tex}%
 \caption{\capheadline{Scaling with tensor size and rank.}
 (a) Running time as the tensor grows with the rank fixed at \scSizeRank{}.
-(b) Running time with the tensor size fixed and the rank growing. (c) The
-one-time planning cost for the tensors of (b), on a logarithmic scale. Every
-dimension is a product of distinct primes, and every permutation keeps the
-last axis in place. Running times are medians of \scRepeats{} timed runs;
-planning was timed once per shape.}
+(b) The one-time planning cost for the tensors of (a). (c) Running time with
+the tensor size fixed and the rank growing. (d) The one-time planning cost for
+the tensors of (c). Panels (b) and (d) share a logarithmic scale, so planning
+stays flat as the tensor grows but rises steeply with the rank. Every dimension
+is a product of distinct primes, and every permutation keeps the last axis in
+place. Running times are medians of \scRepeats{} timed runs; planning was timed
+once per shape.}
 \label{fig:scaling}
 \end{figure*}
