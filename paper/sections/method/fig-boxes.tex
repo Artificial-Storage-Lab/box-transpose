@@ -5,16 +5,16 @@
 % labels are set in the paper's fonts at the sizes the generator asked for.
 % Nothing here scales the picture: a \resizebox around a diagram is what makes
 % one paper's figures come out with labels at four different sizes.
-\begin{figure*}[!t]
+\begin{figure}[!t]
 \centering
 \input{sections/method/_generated/boxes-fig.tex}%
 \caption{\capheadline{How one swap cuts a shape into four boxes.}
-(a) The current axes and the desired order, where shaded axes are those moved
-by the permutation. (b) The four boxes into which a single swap divides them.
-Since a box consists of one or more neighbouring axes, its extent is their
-product; here, the right box covers two axes. (c) The result of the swap: the
-two middle boxes have exchanged places, while the outer two have not moved.
-Taken together, the middle pair forms one $rows \times cols$ matrix, each of
-whose cells is a run of $D_{post}$ values that are adjacent in memory.}
+(a) The axes before the swap, grouped into a front part $D_{pre}$, a left box
+$R$, a right box $C$ and a back part $D_{post}$. Since a box consists of one or
+more neighbouring axes, its extent is their product; here, the right box
+covers two axes. (b) The axes after the swap: the left and right boxes have
+exchanged places, while the outer two have not moved. Taken together, the swap
+is a batched transpose of an $R \times C$ matrix, each of whose cells is a run
+of $D_{post}$ values that are adjacent in memory.}
 \label{fig:boxes}
-\end{figure*}
+\end{figure}

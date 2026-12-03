@@ -9,8 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from _common import generated
-from _diagram import (MICRO, SMALL, TINY, cell, emit_figure,
-                      label, panel, region)
+from _diagram import BODY, SMALL, box, emit_figure, label, panel
 
 SRC = "figures/plot_edge_weight.py"
 NOTE = "Fixed-cell counts recomputed from gcd(rows-1, cols-1)+1; matches src/_plan.py."
@@ -23,20 +22,23 @@ def nxt(p, rows, cols):
 
 
 def main() -> None:
-    W, H = 241.0, 120.0
-    pad = 6.0
-    pw = (W - 2 * pad - 4.0) / 2
+    W, H = 240.0, 112.0
+    pad, sep = 5.0, 4.0
+    pw = (W - 2 * pad - sep) / 2
     ph = H - 2 * pad
+    grid_top = pad + ph - 16.0
+    grid_h = 60.0
     body = []
 
     for n, (rows, cols) in enumerate(PAIR):
-        px = pad + n * (pw + 4.0)
-        body += panel(px, pad, pw, ph, "ab"[n])
+        px = pad + n * (pw + sep)
+        body += panel(px, pad, pw, ph,
+                      f"({'ab'[n]}) ${rows}\\!\\times\\!{cols}$ block")
 
-        cs = 20.0 if rows <= 2 else 14.0
+        cs = grid_h / max(rows, cols)
         gw, gh = cols * cs, rows * cs
         gx = px + (pw - gw) / 2
-        gy = pad + ph - 18.0 - gh
+        gy = grid_top - (grid_h + gh) / 2
 
         fixed = 0
         for rr in range(rows):
@@ -44,29 +46,22 @@ def main() -> None:
                 p = rr * cols + cc
                 stays = nxt(p, rows, cols) == p
                 fixed += stays
-                body += cell(gx + cc * cs, gy + (rows - 1 - rr) * cs, cs, cs,
-                             "daccentpale" if stays else "white",
-                             f"{p}" if not stays else f"\\textbf{{{p}}}",
-                             font=MICRO,
-                             color="daccent" if stays else "dink")
+                body += box(gx + cc * cs, gy + (rows - 1 - rr) * cs, cs, cs,
+                            fill="fblue" if stays else "white",
+                            text=f"\\textbf{{{p}}}" if stays else f"{p}",
+                            lw=0.55)
 
         assert fixed == gcd(rows - 1, cols - 1) + 1, \
             f"{rows}x{cols}: drew {fixed} fixed cells, formula says " \
             f"{gcd(rows - 1, cols - 1) + 1}"
 
-        body += label(px + pw / 2, pad + ph - 9.0,
-                      f"a ${rows}\\!\\times\\!{cols}$ block", font=SMALL,
-                      anchor="center")
-
         moved = 1 - fixed / (rows * cols)
-        band_h = 24.0
-        body += region(px + 5.0, pad + 5.0, pw - 10.0, band_h, "dpre")
-        body += label(px + pw / 2, pad + 5.0 + band_h - 6.5,
-                      f"$\\gcd({rows}\\!-\\!1,{cols}\\!-\\!1)+1 = {fixed}$ stay put",
-                      font=MICRO)
-        body += label(px + pw / 2, pad + 5.0 + band_h - 17.0,
-                      f"$moved = 1-\\tfrac{{{fixed}}}{{{rows * cols}}} = "
-                      f"\\mathbf{{{moved:.2f}}}$", font=TINY)
+        body += label(px + pw / 2, pad + 19.0,
+                      f"$\\gcd({rows - 1},{cols - 1})+1 = {fixed}$ cells stay",
+                      font=SMALL)
+        body += label(px + pw / 2, pad + 8.0,
+                      f"$\\mathit{{moved}} = 1-\\tfrac{{{fixed}}}{{{rows * cols}}}"
+                      f" = \\mathbf{{{moved:.2f}}}$", font=BODY)
 
     emit_figure(generated("method") / "weight-fig.tex", SRC, NOTE, body, W, H)
 

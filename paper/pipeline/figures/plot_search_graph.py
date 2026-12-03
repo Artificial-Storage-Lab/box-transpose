@@ -9,8 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from _common import ROOT, generated
-from _diagram import (SMALL, TINY, arrow, cell, emit_figure,
-                      label, region)
+from _diagram import BODY, SMALL, arrow, box, emit_figure, label, line, panel
 
 SRC = "figures/plot_search_graph.py"
 NOTE = "Weights from src/_plan.py; layout mirrors docs/dijkstra-animation.html."
@@ -25,8 +24,8 @@ TARGET = (2, 1, 0)
 NAMES = "ABC"
 
 ORDERINGS = [(0, 1, 2), (1, 0, 2), (1, 2, 0), (2, 0, 1), (0, 2, 1), (2, 1, 0)]
-SVG_POS = [(124, 350), (344, 146), (652, 146), (344, 554), (652, 554), (866, 350)]
-BEND = 9
+# node centres in pt: start left, target right, two rows of intermediates
+POS = [(28, 82), (88, 128), (152, 128), (88, 36), (152, 36), (212, 82)]
 
 
 def trim(fx, fy, tx, ty, hw, hh, pad):
@@ -54,15 +53,9 @@ def anim_moved(rows, cols):
 
 
 def main() -> None:
-    W, H = 500.0, 150.0
-    bw, bh = 52.0, 17.0
-    sx = (W - bw - 14.0) / (max(p[0] for p in SVG_POS) - min(p[0] for p in SVG_POS))
-    sy = (H - bh - 30.0) / (max(p[1] for p in SVG_POS) - min(p[1] for p in SVG_POS))
-    x0 = min(p[0] for p in SVG_POS)
-    y0 = min(p[1] for p in SVG_POS)
-    pos = [((px - x0) * sx + bw / 2 + 7.0,
-            H - 16.0 - ((py - y0) * sy + bh / 2))
-           for px, py in SVG_POS]
+    W, H = 240.0, 170.0
+    bw, bh = 44.0, 16.0
+    pos = POS
     idx = {o: n for n, o in enumerate(ORDERINGS)}
 
     cache, edges = {}, {}
@@ -76,7 +69,7 @@ def main() -> None:
                         continue
                     assert st.bytes_moved == (st.d_pre * anim_moved(st.rows, st.cols)
                                               * st.d_post * 4 * 2), \
-                        "the animation's cost model and src/_plan.py disagree"
+                        "the figure's cost model and src/_plan.py disagree"
                     e = (idx[order], idx[st.axes_after])
                     edges[e] = min(edges.get(e, st.bytes_moved), st.bytes_moved)
 
@@ -85,51 +78,53 @@ def main() -> None:
     for st in plan.steps:
         route.append(((idx[cur], idx[st.axes_after]), st.bytes_moved))
         cur = st.axes_after
-    on_route = {e for e, _ in route}
+    on_route = {frozenset(e) for e, _ in route}
 
-    def ends(u, v, pad=2.0):
+    def ends(u, v, pad=1.5):
         ux, uy = pos[u]
         vx, vy = pos[v]
         sx_, sy_ = trim(vx, vy, ux, uy, bw / 2, bh / 2, pad)
         ex_, ey_ = trim(ux, uy, vx, vy, bw / 2, bh / 2, pad)
         return sx_, sy_, ex_, ey_
 
-    body = []
-    for (u, v), cost in sorted(edges.items()):
-        if (u, v) in on_route:
+    body = panel(5.0, 5.0, W - 10.0, H - 10.0,
+                 f"Shape $({','.join(str(d) for d in SHAPE)})$, target "
+                 f"({',\\,'.join(NAMES[a] for a in TARGET)})")
+    for pair in sorted({frozenset(e) for e in edges}, key=sorted):
+        if pair in on_route:
             continue
-        body += arrow(*ends(u, v), lw=0.35, color="dright", bend=BEND)
+        u, v = sorted(pair)
+        body += line(*ends(u, v, pad=0.0), lw=0.55, color="fgrey")
 
     for (u, v), cost in route:
         sx_, sy_, ex_, ey_ = ends(u, v)
-        body += arrow(sx_, sy_, ex_, ey_, lw=1.5, color="daccent", bend=BEND)
+        body += arrow(sx_, sy_, ex_, ey_, lw=1.4, color="fred")
         dx, dy = ex_ - sx_, ey_ - sy_
         n = max((dx * dx + dy * dy) ** 0.5, 1e-6)
-        t, off = 0.38, 7.0
-        body += label(sx_ + dx * t - dy / n * off,
-                      sy_ + dy * t + dx / n * off,
-                      f"{cost:,}\\,B", font=SMALL, color="daccent", fill="white")
+        off = 8.0
+        body += label(sx_ + dx * 0.5 - dy / n * off, sy_ + dy * 0.5 + dx / n * off,
+                      f"{cost:,}\\,B", font=SMALL, color="fred", fill="white")
 
     start_n, target_n = idx[tuple(range(r))], idx[TARGET]
     for n, order in enumerate(ORDERINGS):
-        fill = ("dleft" if n == start_n else
-                "daccentpale" if n == target_n else "dpre")
-        nm = "".join(NAMES[a] for a in order)
-        body += cell(pos[n][0] - bw / 2, pos[n][1] - bh / 2, bw, bh, fill,
-                     f"({nm})", font=SMALL, lw=0.5)
-        if n == start_n:
-            body += label(pos[n][0], pos[n][1] + bh / 2 + 3, "start",
-                          font=TINY, anchor="south")
-        if n == target_n:
-            body += label(pos[n][0], pos[n][1] + bh / 2 + 3, "target",
-                          font=TINY, anchor="south")
+        ends_ = n in (start_n, target_n)
+        nm = ",\\,".join(NAMES[a] for a in order)
+        body += box(pos[n][0] - bw / 2, pos[n][1] - bh / 2, bw, bh,
+                    fill="fblue" if ends_ else "fbluepale",
+                    text=f"\\textbf{{({nm})}}" if ends_ else f"({nm})",
+                    lw=0.7 if ends_ else 0.55, radius=2.0)
+        if ends_:
+            body += label(pos[n][0], pos[n][1] + bh / 2 + 2.5,
+                          "\\textit{start}" if n == start_n else "\\textit{target}",
+                          font=SMALL, anchor="south")
 
-    body += label(W / 2, 11.0,
-                  f"Shape $({','.join(str(d) for d in SHAPE)})$, target "
-                  f"$({','.join(str(p) for p in TARGET)})$. Every ordering is a "
-                  f"node and every legal swap an edge. The cheapest route costs "
-                  f"{plan.total_bytes_moved:,}\\,bytes.",
-                  font=TINY, anchor="north")
+    ky = 12.0
+    body += line(18.0, ky, 34.0, ky, lw=0.55, color="fgrey")
+    body += label(37.0, ky, "legal swap", font=SMALL, anchor="west")
+    body += arrow(92.0, ky, 108.0, ky, lw=1.4, color="fred")
+    body += label(111.0, ky,
+                  f"cheapest route, {plan.total_bytes_moved:,}\\,B in total",
+                  font=SMALL, anchor="west")
 
     emit_figure(generated("method") / "graph-fig.tex", SRC, NOTE, body, W, H)
 

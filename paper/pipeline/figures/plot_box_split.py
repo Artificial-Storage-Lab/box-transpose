@@ -8,8 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from _common import generated
-from _diagram import (BOLD, MICRO, SMALL, TINY, arrow, cell,
-                      emit_figure, label, panel, region)
+from _diagram import BODY, SMALL, arrow, box, emit_figure, label, panel
 
 SRC = "figures/plot_box_split.py"
 NOTE = "Worked rank-6 example; every extent is a product of SHAPE computed here."
@@ -17,6 +16,9 @@ NOTE = "Worked rank-6 example; every extent is a product of SHAPE computed here.
 SHAPE = (2, 3, 4, 5, 6, 7)
 SPLIT = (1, 2, 4)
 PERM = (0, 2, 3, 1, 4, 5)
+
+# fill per box role: the two boxes that trade places carry the colour
+FILL = {"pre": "fneutral", "left": "fblue", "right": "fredpale", "post": "fneutral"}
 
 
 def prod(xs):
@@ -26,99 +28,62 @@ def prod(xs):
     return out
 
 
+def draw_row(body, py, groups, cw, x0, gap, inset):
+    """One row of axis cells, grouped into framed boxes. Returns box centres."""
+    centres = {}
+    x = x0
+    for role, axes, name, ext in groups:
+        fw = len(axes) * cw + 2 * inset
+        body += box(x, py + 17.0, fw, 22.0, fill=FILL[role], lw=0.7, radius=2.0)
+        for n, a in enumerate(axes):
+            body += box(x + inset + n * cw + 1.0, py + 20.5, cw - 2.0, 15.0,
+                        fill="white", text=f"$a_{{{a}}}{{=}}{SHAPE[a]}$", lw=0.5)
+        body += label(x + fw / 2, py + 9.5, f"${name}={ext:,}$", font=SMALL)
+        centres[role] = x + fw / 2
+        x += fw + gap
+    return centres
+
+
 def main() -> None:
-    W, H = 500.0, 178.0
+    W = 240.0
+    pad, ph, between = 5.0, 50.0, 24.0
+    H = 2 * pad + 2 * ph + between
     i, j, k = SPLIT
     r = len(SHAPE)
 
     d_pre, rows = prod(SHAPE[:i]), prod(SHAPE[i:j])
     cols, d_post = prod(SHAPE[j:k]), prod(SHAPE[k:])
 
-    pad = 7.0
-    ph_a, ph_b, ph_c = 44.0, 56.0, 44.0
-    gap_ab, gap_bc = 5.0, 15.0
-    note_w = 150.0
-    x0 = pad + 26.0
-    cw = (W - pad - x0 - note_w) / r
-    ch = 14.0
-
-    body = []
-    top_a = H - pad - ph_a
-    top_b = top_a - gap_ab - ph_b
-    top_c = top_b - gap_bc - ph_c
-    assert top_c >= pad - 0.01, "panels do not fit the declared height"
-
-    py, ph = top_a, ph_a
-    body += panel(pad, py, W - 2 * pad, ph, "a")
-    body += label(x0 - 4, py + ph - 20.0, "have", font=TINY, anchor="east")
-    moved_axes = {t for t in range(r) if PERM[t] != t}
-    for t in range(r):
-        body += cell(x0 + t * cw, py + ph - 27.0, cw, ch,
-                     "daccentpale" if t in moved_axes else "white",
-                     f"$a_{{{t}}}$\\,$=\\,{SHAPE[t]}$", font=TINY)
-    body += label(x0 - 4, py + 10.0, "want", font=TINY, anchor="east")
-    for t in range(r):
-        body += cell(x0 + t * cw, py + 4.0, cw, ch,
-                     "daccentpale" if PERM[t] != t else "white",
-                     f"$a_{{{PERM[t]}}}$", font=TINY)
-    body += label(x0 + r * cw + 12.0, py + ph / 2 - 2.0,
-                  f"shape $(d_0,\\dots,d_{{{r - 1}}})$ and a target\\\\"
-                  f"permutation $\\pi$. Shaded axes move;\\\\the rest stay where "
-                  "they are.", font=TINY, anchor="west")
-
-    py, ph = top_b, ph_b
-    body += panel(pad, py, W - 2 * pad, ph, "b")
-    spans = [(0, i, "dpre", "$D_{pre}$", d_pre),
-             (i, j, "dleft", "left box ($rows$)", rows),
-             (j, k, "dright", "right box ($cols$)", cols),
-             (k, r, "dpost", "$D_{post}$", d_post)]
-    ry, rh = py + 8.0, 38.0
-    for a, b, fill, title, ext in spans:
-        if a == b:
-            continue
-        rx, rw = x0 + a * cw, (b - a) * cw
-        body += region(rx, ry, rw, rh, fill, title)
-        for t in range(a, b):
-            body += cell(x0 + t * cw + 1.6, ry + 14.0, cw - 3.2, ch - 3.0,
-                         "white", f"$a_{{{t}}}$\\,$=\\,{SHAPE[t]}$", font=MICRO)
-        body += label(rx + rw / 2, ry + 7.0, f"extent $=\\,{ext:,}$",
-                      font=MICRO, anchor="center")
-    body += label(x0 + r * cw + 12.0, py + ph / 2 - 2.0,
-                  "One swap cuts the axis list\\\\into four boxes. A box is one\\\\"
-                  "or more neighbouring axes, so\\\\its extent is their product.",
-                  font=TINY, anchor="west")
-
-    py, ph = top_c, ph_c
-    body += panel(pad, py, W - 2 * pad, ph, "c")
     order = list(range(r))
     order = order[:i] + order[j:k] + order[i:j] + order[k:]
     assert tuple(order) == PERM, "SPLIT does not produce PERM"
-    after = [(0, i, "dpre", d_pre), (i, i + (k - j), "dright", cols),
-             (i + (k - j), k, "dleft", rows), (k, r, "dpost", d_post)]
-    ry, rh_c = py + 11.0, 21.0
-    for a, b, fill, ext in after:
-        if a == b:
-            continue
-        rx, rw = x0 + a * cw, (b - a) * cw
-        body += region(rx, ry, rw, rh_c, fill)
-        for t in range(a, b):
-            body += cell(x0 + t * cw + 1.6, ry + 3.5, cw - 3.2, ch - 3.0,
-                         "white", f"$a_{{{order[t]}}}$\\,$=\\,{SHAPE[order[t]]}$",
-                         font=MICRO)
-    y_from, y_to = top_b + 1.0, top_c + ph_c - 1.0
-    body += arrow(x0 + (i + j) / 2 * cw, y_from,
-                  x0 + (i + (k - j) + k) / 2 * cw, y_to,
-                  lw=0.8, color="daccent", bend=-30)
-    body += arrow(x0 + (j + k) / 2 * cw, y_from,
-                  x0 + (i + i + (k - j)) / 2 * cw, y_to,
-                  lw=0.8, color="daccent", bend=30)
-    body += label(x0 + 3.0, (y_from + y_to) / 2, "swap",
-                  font=MICRO, color="daccent", anchor="east")
-    body += label(x0 + r * cw + 12.0, py + ph / 2 - 2.0,
-                  "The two middle boxes trade\\\\places. The outer two never\\\\"
-                  "move. Read together the middle\\\\pair is one "
-                  f"${rows}\\!\\times\\!{cols:,}$ matrix,\\\\transposed in place.",
-                  font=TINY, anchor="west")
+
+    gap, inset = 4.0, 2.5
+    x0 = pad + 7.0
+    usable = W - 2 * x0 - 3 * gap - 4 * 2 * inset
+    cw = usable / r
+
+    before = [("pre", list(range(0, i)), "D_{pre}", d_pre),
+              ("left", list(range(i, j)), "R", rows),
+              ("right", list(range(j, k)), "C", cols),
+              ("post", list(range(k, r)), "D_{post}", d_post)]
+    after = [before[0], before[2], before[1], before[3]]
+
+    body = []
+    top_y = pad + ph + between
+    body += panel(pad, top_y, W - 2 * pad, ph, "(a) Before the swap")
+    c_before = draw_row(body, top_y - 2.5, before, cw, x0, gap, inset)
+
+    body += panel(pad, pad, W - 2 * pad, ph, "(b) After the swap")
+    c_after = draw_row(body, pad - 2.5, after, cw, x0, gap, inset)
+
+    y_from, y_to = top_y - 1.5, pad + ph + 1.5
+    body += arrow(c_before["left"], y_from, c_after["left"], y_to, lw=1.1, color="fred")
+    body += arrow(c_before["right"], y_from, c_after["right"], y_to, lw=1.1, color="fred")
+    body += label(c_after["left"] + 22.0, (y_from + y_to) / 2,
+                  f"{d_pre} batched transposes\\\\of a "
+                  f"${rows}\\!\\times\\!{cols}$ matrix",
+                  font=SMALL, anchor="west", color="fred")
 
     emit_figure(generated("method") / "boxes-fig.tex", SRC, NOTE, body, W, H)
 

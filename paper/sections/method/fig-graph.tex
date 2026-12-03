@@ -2,19 +2,18 @@
 % pipeline/figures/plot_search_graph.py, whose weights come from the shipped
 % planner rather than from a table typed here.
 %
-% figure*, not figure: six nodes laid out as the animation lays them out need
-% the full two-column measure. At 241pt the node boxes are under 40pt wide and
-% the edge labels collide.
+% figure, not figure*: the generator lays the six nodes out for one 240pt
+% column, drawing each legal swap once as a line so the edges do not collide.
 %
 % The generated body draws its own rounded frame, as the other two Section 2
 % figures do, so this wrapper must not draw a second one around it.
-\begin{figure*}[!t]
+\begin{figure}[!t]
 \centering
 \input{sections/method/_generated/graph-fig.tex}%
 \caption{\capheadline{The graph the planner searches.}
-Each node represents one ordering of the axes, and each arrow represents a
-legal swap. The cheapest route is drawn in orange, together with the number of
-bytes moved by each of its swaps. Since the weights are not equal, the cheapest
-route is not necessarily the shortest one.}
+Each node represents one ordering of the axes, and each grey line represents a
+legal swap between two orderings. The cheapest route is drawn in red, together
+with the number of bytes moved by each of its swaps. Since the weights are not
+equal, the cheapest route is not necessarily the shortest one.}
 \label{fig:graph}
-\end{figure*}
+\end{figure}
