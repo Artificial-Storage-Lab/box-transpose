@@ -1,0 +1,44 @@
+{
+ "label": "spark",
+ "recorded_utc": "2026-12-03T16:46:09+00:00",
+ "gpu": {
+  "name": "NVIDIA GB10",
+  "compute_capability": "12.1",
+  "memory_gb": 121.69,
+  "sm_count": 48,
+  "shared_mem_per_block_optin_kb": 99,
+  "l2_cache_mb": 24.0,
+  "nvidia_smi": {
+   "name": "NVIDIA GB10",
+   "driver_version": "580.159.03",
+   "memory.total": "[N/A]",
+   "clocks.max.sm": "3003",
+   "clocks.max.memory": "[N/A]",
+   "power.limit": "[N/A]",
+   "pcie.link.gen.max": "1",
+   "pcie.link.width.max": "16"
+  },
+  "visible_gpus": 1
+ },
+ "software": {
+  "torch": "2.12.0a0+5aff3928d8.nv26.05",
+  "torch_cuda": "13.2",
+  "nvcc": "13.2",
+  "python": "3.12.3"
+ },
+ "host": {
+  "cpu": null,
+  "cpu_threads": 20,
+  "ram_gb": 121.7,
+  "os": "Ubuntu 24.04.4 LTS",
+  "kernel": "6.17.0-1026-nvidia",
+  "arch": "aarch64"
+ },
+ "code": {
+  "repo_commit": null,
+  "repo_dirty": false,
+  "box_src": "c2b8e4bc9b898168",
+  "n_dims": "44ebdec0ac68ac41",
+  "methods_missing": []
+ }
+}

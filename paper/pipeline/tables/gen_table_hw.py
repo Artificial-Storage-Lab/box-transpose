@@ -22,7 +22,7 @@ METHODS = [
 INPLACE = [m[0] for m in METHODS if m[0] != "copy"]
 
 EXPECT_BEST_INPLACE: dict[str, str] = {"medium": "box", "long": "box"}
-NEWEST_CC = 12.0
+EXPECT_LONG_MEDIAN_LOSSES = {"NVIDIA RTX PRO 6000 Blackwell Workstation Edition": "ittpd"}
 
 
 def mean(xs):
@@ -101,7 +101,6 @@ def main() -> None:
                     any_partial = True
                 cells.append(f"\\textbf{{{txt}}}" if key == st[cls]["best"] else txt)
             body.append(" & ".join([CLASS_LABEL[cls], tex_int(st[cls]["n"])] + cells) + " \\\\")
-        newest = float(hw["gpu"]["compute_capability"]) >= NEWEST_CC
         for cls, want in EXPECT_BEST_INPLACE.items():
             assert st[cls]["best"] == want, \
                 f"{hw['gpu']['name']}: lowest in-place mean in {cls} is {st[cls]['best']}, the prose says {want}"
@@ -109,11 +108,11 @@ def main() -> None:
                 f"{hw['gpu']['name']}: lowest in-place worst case in {cls} is {st[cls]['best_max']}, the prose says {want}"
         assert st["medium"]["best_median"] != "box", \
             f"{hw['gpu']['name']}: our median is lowest in medium, the prose says it never is"
-        assert (st["long"]["best_median"] == "box") != newest, \
-            f"{hw['gpu']['name']}: lowest long median is {st['long']['best_median']}, the prose says ours only on older GPUs"
-        if newest:
-            assert st["long"]["best_median"] == "ittpd", \
-                f"{hw['gpu']['name']}: lowest long median is {st['long']['best_median']}, the prose says ITTPD"
+
+    long_median_losses = {hw["gpu"]["name"]: st["long"]["best_median"]
+                          for hw, st in per_run if st["long"]["best_median"] != "box"}
+    assert long_median_losses == EXPECT_LONG_MEDIAN_LOSSES, \
+        f"GPUs where another method has the lowest long median: {long_median_losses}, the prose says {EXPECT_LONG_MEDIAN_LOSSES}"
 
     body += ["\\bottomrule", "\\end{tabular*}"]
     body += notes([
