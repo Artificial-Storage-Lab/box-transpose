@@ -101,6 +101,21 @@ applies to \gateShare{}\% of the shapes and wins \gateWins{} of \gateCases{},
 which corresponds to a median speedup of \gateMedianX{}$\times$ and a best
 speedup of \gateBestX{}$\times$.
 
+\paragraph*{Size, not squareness.}
+The rule above asks for a square block, but squareness is not what produces
+the win. What matters is the share of cells that are already in place, and
+that share is at most $1/\max(R,C)$ (Section~\ref{sec:complexity}), so it
+depends on the larger side of the block. Square blocks reach this bound, but
+so do many non-square ones; a $2 \times C$ block, for instance, always keeps
+two of its $2C$ cells in place. In the main experiment, widening the rule to
+any single swap whose larger side is at most \gateMaxSide{} selects
+\gateWideCases{} cases instead of \gateCases{}, and our method wins all of
+them. On the broader sampled shapes of Section~\ref{sec:shapes}, however, such
+swaps are close calls: our method wins \gateSampledWins{} of
+\gateSampledCases{}, and where it loses it is at most \gateSampledLossPct{}\%
+slower than \texttt{.contiguous()}. We have not yet examined why these shapes
+fall short of the predicted speedup.
+
 In the second case, the back group is large but the swap does not qualify.
 Here, our method loses to \texttt{.contiguous()}; nevertheless, it remains the best in-place
 choice on \tierInplaceCases{} cases.
@@ -308,9 +323,15 @@ The measurements agree with the analysis of Section~\ref{sec:complexity} in
 three respects, which are discussed below.
 
 \paragraph*{Predictive Accuracy of the Cost Model.}
-Section~\ref{sec:complexity} showed that only a single swap can beat \texttt{.contiguous()},
-and only by the fraction of fixed cells. In every data set in this report,
-every case in which our method beat \texttt{.contiguous()} was a single swap.
+Section~\ref{sec:complexity} showed that only a single swap can beat
+\texttt{.contiguous()}, by skipping the cells that are already in place. In
+every data set in this report, every case in which our method beat
+\texttt{.contiguous()} was indeed a single swap. In \winsLowFixed{} of these
+\winsAll{} cases, however, almost no cells were in place, so the win did not
+come from skipping them. These cases were either near ties, shapes whose
+trailing run was so short that \texttt{.contiguous()} itself ran far below
+full bandwidth, or tensors so small that both methods took only tens of
+microseconds.
 Inside the region we claim, the measured ratio was within about
 $\modelErrIn\%$ of Equation~(\ref{eq:moved}). Outside that region, the error
 grows to about $\modelErrOut\%$, because the bandwidth assumption of

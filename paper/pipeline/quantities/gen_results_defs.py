@@ -40,6 +40,42 @@ def main() -> None:
                     f"{run.name} id {r.get('id')}: beat the copy with {r.get('box_steps')} swaps, " \
                     "the discussion says only single swaps do"
 
+    from math import gcd, prod
+
+    def single_swap(shape, perm):
+        r = len(perm)
+        for i in range(r - 1):
+            for j in range(i + 1, r):
+                for k in range(j + 1, r + 1):
+                    axes = list(range(r))
+                    if axes[:i] + axes[j:k] + axes[i:j] + axes[k:] == list(perm):
+                        return prod(shape[i:j]), prod(shape[j:k]), prod(shape[k:])
+        return None
+
+    def small_block(r):
+        s = single_swap(r["shape"], r["perm"])
+        return s is not None and max(s[0], s[1]) <= GATE_MAX_SIDE and s[2] >= GATE_MIN_DPOST
+
+    all_wins, low_fixed = 0, []
+    for run in sorted((ROOT / "raw_data").rglob("*.jsonl")):
+        for r in (json.loads(l) for l in run.read_text().splitlines() if l.strip()):
+            if timed(r, "box_ms") and timed(r, "contiguous_ms") and r["box_ms"] < r["contiguous_ms"]:
+                all_wins += 1
+                R, C, d = single_swap(r["shape"], r["perm"])
+                if (gcd(R - 1, C - 1) + 1) / (R * C) < 0.05:
+                    low_fixed.append((r["contiguous_ms"] / r["box_ms"], d, r["contiguous_ms"]))
+    for speedup, d_post, contiguous_ms in low_fixed:
+        assert speedup < 1.01 or d_post <= 4 or contiguous_ms < 0.1, \
+            "the discussion explains every win with almost no fixed cells as a tie, a tiny trailing run, or a tiny time"
+
+    wide = [r for r in sweep if small_block(r)]
+    assert all(r["box_ms"] < r["contiguous_ms"] for r in wide), \
+        "the prose says widening the rule still wins every main-experiment case"
+    sampled = [r for r in rows("shape_samples/results_nvidia_geforce_rtx_2070")
+               if timed(r, "box_ms") and r.get("box_correct") is True and small_block(r)]
+    sampled_wins = [r for r in sampled if r["box_ms"] < r["contiguous_ms"]]
+    worst_loss = max(r["box_ms"] / r["contiguous_ms"] for r in sampled if r not in sampled_wins)
+
     elements = {r["elements"] for r in sweep}
     assert len(elements) == 1, "the sweep no longer holds tensor size constant"
     n = elements.pop()
@@ -119,6 +155,12 @@ def main() -> None:
         "gateBestX": f"{max(speedups):.2f}",
         "gateMinDpost": tex_int(GATE_MIN_DPOST),
         "gateMaxSide": str(GATE_MAX_SIDE),
+        "gateWideCases": tex_int(len(wide)),
+        "gateSampledCases": tex_int(len(sampled)),
+        "gateSampledWins": tex_int(len(sampled_wins)),
+        "gateSampledLossPct": f"{(worst_loss - 1) * 100:.0f}",
+        "winsAll": tex_int(all_wins),
+        "winsLowFixed": tex_int(len(low_fixed)),
         "hardCases": tex_int(len(hard)),
         "hardBigCases": tex_int(len(big)), "hardBigWins": tex_int(len(big_win)),
         "hardSmallCases": tex_int(len(small)), "hardSmallWins": tex_int(len(small_win)),

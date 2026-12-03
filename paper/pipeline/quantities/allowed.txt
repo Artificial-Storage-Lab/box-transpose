@@ -26,3 +26,4 @@ evaluation/main.tex:1    # "$D_{post}=1$" -- the degenerate suffix, which is wha
 2-problem.tex:2          # the 2 of "2eN": one read plus one write per value, the definition of a copy's traffic.
 2-problem.tex:4          # "$e = 4$" -- the size in bytes of a float32, a property of the type, not a measurement.
 method/main.tex:0,       # the index origin in "{0, ..., r}", the range the planner's triples are drawn from.
+evaluation/main.tex:2      # "a $2 \times C$ block ... two of its $2C$ cells" -- a worked example of the fixed-cell bound, not a measurement.

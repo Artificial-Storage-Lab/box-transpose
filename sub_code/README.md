@@ -4,7 +4,7 @@ In-place N-dimensional tensor permutation on NVIDIA GPUs, compared with PyTorch'
 
 ## Demo
 
-Open `demo.ipynb` in Google Colab, choose a GPU runtime, and run all cells.
+[Run the live demo in Google Colab](COLAB_LINK)
 
 ## Regenerate the experiments
 
