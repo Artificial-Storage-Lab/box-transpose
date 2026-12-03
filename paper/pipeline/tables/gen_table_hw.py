@@ -22,6 +22,7 @@ METHODS = [
 INPLACE = [m[0] for m in METHODS if m[0] != "copy"]
 
 EXPECT_BEST_INPLACE: dict[str, str] = {"medium": "box", "long": "box"}
+NEWEST_CC = 12.0
 
 
 def mean(xs):
@@ -52,9 +53,11 @@ def class_stats(rows: list[dict]) -> dict:
             v = [r[ms] for r in rs
                  if r.get("status") == "ok" and isinstance(r.get(ms), (int, float))
                  and (ok is None or r.get(ok) is True)]
-            out[cls][key] = ({"mean": mean(v), "median": median(v), "n": len(v)} if v else None)
+            out[cls][key] = ({"mean": mean(v), "median": median(v), "max": max(v), "n": len(v)} if v else None)
         have = [k for k in INPLACE if out[cls][k]]
         out[cls]["best"] = min(have, key=lambda k: out[cls][k]["mean"]) if have else None
+        out[cls]["best_median"] = min(have, key=lambda k: out[cls][k]["median"]) if have else None
+        out[cls]["best_max"] = min(have, key=lambda k: out[cls][k]["max"]) if have else None
     return out
 
 
@@ -98,9 +101,19 @@ def main() -> None:
                     any_partial = True
                 cells.append(f"\\textbf{{{txt}}}" if key == st[cls]["best"] else txt)
             body.append(" & ".join([CLASS_LABEL[cls], tex_int(st[cls]["n"])] + cells) + " \\\\")
+        newest = float(hw["gpu"]["compute_capability"]) >= NEWEST_CC
         for cls, want in EXPECT_BEST_INPLACE.items():
             assert st[cls]["best"] == want, \
                 f"{hw['gpu']['name']}: lowest in-place mean in {cls} is {st[cls]['best']}, the prose says {want}"
+            assert st[cls]["best_max"] == want, \
+                f"{hw['gpu']['name']}: lowest in-place worst case in {cls} is {st[cls]['best_max']}, the prose says {want}"
+        assert st["medium"]["best_median"] != "box", \
+            f"{hw['gpu']['name']}: our median is lowest in medium, the prose says it never is"
+        assert (st["long"]["best_median"] == "box") != newest, \
+            f"{hw['gpu']['name']}: lowest long median is {st['long']['best_median']}, the prose says ours only on older GPUs"
+        if newest:
+            assert st["long"]["best_median"] == "ittpd", \
+                f"{hw['gpu']['name']}: lowest long median is {st['long']['best_median']}, the prose says ITTPD"
 
     body += ["\\bottomrule", "\\end{tabular*}"]
     body += notes([

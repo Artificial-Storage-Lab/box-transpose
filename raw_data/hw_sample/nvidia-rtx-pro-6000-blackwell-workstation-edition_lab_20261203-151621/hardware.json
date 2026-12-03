@@ -1,0 +1,44 @@
+{
+ "label": "lab",
+ "recorded_utc": "2026-12-03T15:16:21+00:00",
+ "gpu": {
+  "name": "NVIDIA RTX PRO 6000 Blackwell Workstation Edition",
+  "compute_capability": "12.0",
+  "memory_gb": 94.95,
+  "sm_count": 188,
+  "shared_mem_per_block_optin_kb": 99,
+  "l2_cache_mb": 128.0,
+  "nvidia_smi": {
+   "name": "NVIDIA RTX PRO 6000 Blackwell Workstation Edition",
+   "driver_version": "595.99.02",
+   "memory.total": "97887",
+   "clocks.max.sm": "3090",
+   "clocks.max.memory": "14001",
+   "power.limit": "600.00",
+   "pcie.link.gen.max": "5",
+   "pcie.link.width.max": "16"
+  },
+  "visible_gpus": 1
+ },
+ "software": {
+  "torch": "2.14.1+cu130",
+  "torch_cuda": "13.0",
+  "nvcc": "13.0",
+  "python": "3.12.3"
+ },
+ "host": {
+  "cpu": "Intel(R) Core(TM) Ultra 9 285K",
+  "cpu_threads": 24,
+  "ram_gb": 62.3,
+  "os": "Ubuntu 24.04.3 LTS",
+  "kernel": "6.17.0-1033-oem",
+  "arch": "x86_64"
+ },
+ "code": {
+  "repo_commit": null,
+  "repo_dirty": false,
+  "box_src": "c2b8e4bc9b898168",
+  "n_dims": "44ebdec0ac68ac41",
+  "methods_missing": []
+ }
+}
