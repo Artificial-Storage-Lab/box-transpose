@@ -51,7 +51,7 @@ experiments, and it did not reject any case.
 
 \subsection{Experiment Results}
 
-\subsubsection{Against everyone}
+\subsubsection{Comparison with Existing Methods}
 
 Table~\ref{tab:methods} reports all \methTabCases{} cases. No routing was used
 in this experiment; that is, our method was run even on the cases that our own
@@ -72,7 +72,7 @@ method wins on speed but not on memory, and we do not claim otherwise.
 
 \input{sections/evaluation/tab-tiers}
 
-\subsubsection{Three cases}
+\subsubsection{Performance by Shape Category}
 \label{sec:gate}
 
 Table~\ref{tab:tiers} divides both experiments according to the two
@@ -96,7 +96,7 @@ Section~\ref{sec:limits} discusses this case.
 
 \input{sections/evaluation/tab-shapes}
 
-\subsubsection{Sampled shapes}
+\subsubsection{Sampled-Shape Evaluation}
 \label{sec:shapes}
 
 The experiments above are biased toward the cases our method is designed for,
@@ -132,7 +132,7 @@ class, although it requires a second tensor.
 
 \input{sections/evaluation/tab-hw}
 
-\subsubsection{Other GPUs}
+\subsubsection{Cross-Hardware Evaluation}
 \label{sec:hw}
 
 Since a single GPU provides only one data point, we took \hwCases{} of the
@@ -158,10 +158,10 @@ median is the lowest on every GPU but one, the RTX PRO workstation card, where
 a typical case runs faster with ITTPD. In sum, our lead comes mostly from
 never being slow, rather than from being faster on a typical case.
 
-\subsubsection{Where it falls down}
+\subsubsection{Limitations}
 \label{sec:limits}
 
-\paragraph*{A small back group means no speed.}
+\paragraph*{Short Trailing Runs.}
 
 Some permutations move the innermost axis. In that situation, every way of
 decomposing the job contains a swap with nothing behind it, so that swap has
@@ -188,7 +188,7 @@ built such a router, and we report the gap rather than hide it.
 Rank~2 always falls into this group, since a plain matrix transpose has no
 back axes to leave untouched.
 
-\paragraph*{More than one swap loses to the copy.}
+\paragraph*{Multi-Swap Plans.}
 
 As Section~\ref{sec:complexity} shows, a single swap always moves at least
 $\modelMinMoved$ of the tensor. Consequently, a route with two or more swaps
@@ -196,7 +196,7 @@ moves at least as much data as a copy does. Our method is often still the best
 in-place choice in this situation, but it is not faster than copying, and a
 better search would not change that.
 
-\subsubsection{The prediction was right}
+\subsubsection{Accuracy of the Cost Model}
 
 The boundary was not fitted to the results. Equation~(\ref{eq:moved}) states
 that a swap of a $\modelMinMovedRows \times \modelMinMovedCols$ block moves
@@ -215,7 +215,7 @@ depends only on how much of the tensor was already in the right place.
 The measurements agree with the analysis of Section~\ref{sec:complexity} in
 three respects, which are discussed below.
 
-\paragraph*{The cost model predicts the winners.}
+\paragraph*{Predictive Accuracy of the Cost Model.}
 Section~\ref{sec:complexity} showed that only a single swap can beat the copy,
 and only by the fraction of fixed cells. In every data set in this report,
 every case in which our method beat \texttt{.contiguous()} was a single swap.
@@ -224,7 +224,7 @@ $\modelErrIn\%$ of Equation~(\ref{eq:moved}). Outside that region, the error
 grows to about $\modelErrOut\%$, because the bandwidth assumption of
 Section~\ref{sec:assumptions} no longer holds there.
 
-\paragraph*{The assumption that fails is bandwidth, not the count.}
+\paragraph*{Breakdown of the Bandwidth Assumption.}
 The analysis in Section~\ref{sec:complexity} counts bytes exactly in every
 case. What breaks down
 for a short back group is the speed at which those bytes move. When $D_{post}$
@@ -233,7 +233,7 @@ wastes most of each cache line, and the time per byte rises far above that of
 the copy. In other words, the count of bytes remains correct, but the time per
 byte does not.
 
-\paragraph*{No bad cases is a property of the algorithm.}
+\paragraph*{Worst-Case Stability.}
 Across \hwGPUsPhrase{}, our worst medium or long case was always the best
 worst case, and the analysis in Section~\ref{sec:complexity} explains why. The work of our method
 depends only on the shape, and its auxiliary memory is a few registers, so

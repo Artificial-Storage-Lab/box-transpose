@@ -9,7 +9,7 @@ complexity of the resulting algorithms.
 
 \subsection{Technique Details}
 
-\subsubsection{Swapping boxes}
+\subsubsection{Box Swap Decomposition}
 \label{sec:boxes}
 
 A \emph{box} is a group of one or more neighbouring axes that is treated as a
@@ -35,7 +35,7 @@ of ITTPD~\cite{cheng2025ittpd}, which Section~\ref{sec:related} discusses
 further. Our contributions lie in how a swap is executed and in how the
 sequence of swaps is chosen.
 
-\subsubsection{Doing a swap with no spare room}
+\subsubsection{In-Place Swap Execution by Cycle Following}
 \label{sec:cycles}
 
 In place, a value cannot simply be moved to its destination, because another
@@ -100,7 +100,7 @@ presents the leader-based version.
 \end{algorithmic}
 \algfinish
 
-\subsubsection{Skipping cells that are already correct}
+\subsubsection{Fixed-Point Elimination}
 \label{sec:fixedpoints}
 
 Some cells are already in their correct positions; for instance, a transpose
@@ -138,7 +138,7 @@ less than a full pass. Second, two swaps together can never amount to less
 than one pass. Therefore, \emph{beating \texttt{.contiguous()} and using a
 single swap are equivalent}.
 
-\subsubsection{Choosing which swaps to make}
+\subsubsection{Swap Sequence Planning}
 \label{sec:planning}
 
 Many different sequences of swaps reach the same final order, and they do not
@@ -194,7 +194,7 @@ single swap, and no search is needed to find one. Instead, the search matters
 for longer routes: although nothing beats a copy there, the search keeps our
 method ahead of the other in-place methods.
 
-\subsubsection{Planning happens once}
+\subsubsection{Plan Caching}
 \label{sec:cache}
 
 The proposed method consists of three phases, and only one of them runs
@@ -223,7 +223,7 @@ the applying phase, which is the part that runs inside the loop. We state this
 explicitly so that the numbers in Section~\ref{sec:eval} are not interpreted
 as including the search.
 
-\subsubsection{Nothing is tuned}
+\subsubsection{Elimination of Tuned Parameters}
 
 An earlier version of this work relied on three quantities measured on a
 single GPU, namely a throughput knee, a routing cutoff, and an average
@@ -242,7 +242,7 @@ In this subsection, we analyze the time and memory complexity of the planner,
 of a single swap, and of a whole plan. Throughout, $r$ denotes the rank, $N$
 the number of values, and $K$ the number of swaps in the plan.
 
-\paragraph*{Planning.}
+\paragraph*{Planning Complexity.}
 The planner of Algorithm~\ref{alg:plan} searches a graph whose vertices are the
 orderings of the axes, so there are at most $r!$ vertices. Each vertex has one
 edge for every way of choosing the three cut points of a swap, which gives
@@ -262,7 +262,7 @@ shape and permutation. If the start list of Section~\ref{sec:cycles} is used, it
 adds one traversal of the $R \times C$ transpose on the CPU, that is, $O(RC)$
 time.
 
-\paragraph*{One swap.}
+\paragraph*{Single-Swap Complexity.}
 Algorithm~\ref{alg:swap} never touches a fixed cell, and it reads and writes
 every other cell exactly once. Hence, a swap moves exactly
 $\mathit{moved}(R,C) \cdot 2eN$ bytes, which is the amount predicted by
@@ -280,12 +280,12 @@ one cycle from start to finish. Each thread holds only its position and one
 carried value, so the auxiliary memory is $O(1)$ registers per thread, or two
 \texttt{int32} values per cycle when the start list is used.
 
-\paragraph*{A whole plan.}
+\paragraph*{Full-Plan Complexity.}
 A plan of $K$ swaps moves at most $K$ copies' worth of data. Since $K$ never
 exceeds $K_{max}$, applying a plan requires $O(N)$ data movement, which is the
 same order as a copy, but without a second buffer.
 
-\paragraph*{Why only one swap can beat a copy.}
+\paragraph*{Lower Bound on Multi-Swap Plans.}
 Both the copy and our method are therefore $O(N)$, and it is the constant
 factor that decides which one is faster. Since $\gcd(R-1, C-1)$ is at most
 $\min(R, C) - 1$, Equation~(\ref{eq:moved}) is never below

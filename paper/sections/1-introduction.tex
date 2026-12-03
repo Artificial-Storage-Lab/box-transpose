@@ -89,7 +89,7 @@ be identified from the shape alone, before any data is touched.
 \subsection{Related Work}
 \label{sec:related}
 
-\paragraph*{Transposing a matrix in place.}
+\paragraph*{In-Place Matrix Transposition.}
 Catanzaro, Keller and Garland~\cite{catanzaro2014decomposition} decompose a
 matrix transpose into row and column shuffles separated by a rotation. Their
 method requires a temporary buffer, and its cycle-walking step assigns one
@@ -107,7 +107,7 @@ However, padding enlarges the array, which works against the goal of saving
 memory. In our experiments, the worst case requested many times the size of
 the tensor.
 
-\paragraph*{Permuting more than two dimensions in place.}
+\paragraph*{In-Place N-Dimensional Permutation.}
 The most closely related work is ITTPD~\cite{cheng2025ittpd}, which decomposes
 an $N$-D permutation into block transpositions denoted $\rho(i,j,k)$.
 \textbf{This is the same operation as our box swap, and we do not claim it as
@@ -129,7 +129,7 @@ memory rather than on time. Since our memory cost is negligible whichever
 decomposition we select, we are free to choose the one that moves the fewest
 bytes.
 
-\paragraph*{Sorting by transpositions.}
+\paragraph*{Sorting by Transpositions.}
 In genome rearrangement, a \emph{transposition} exchanges two adjacent blocks
 of a permutation. Bafna and Pevzner~\cite{bafna1998transpositions} studied the
 problem of sorting a permutation with the fewest transpositions, and Bulteau,
@@ -137,7 +137,7 @@ Fertin and Rusu~\cite{bulteau2012transpositions} later proved that this problem
 is NP-hard. Since a box swap is a transposition of the axis order, our planning
 problem is closely related to theirs.
 
-\paragraph*{Copying out of place.}
+\paragraph*{Out-of-Place Copying.}
 The operation we aim to replace is PyTorch's own
 \texttt{.contiguous()}~\cite{pytorch_contiguous_2016,pytorch_2x}. It is fast
 and parallelizes perfectly on a GPU, but it pays for this with a second tensor.

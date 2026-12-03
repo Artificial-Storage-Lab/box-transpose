@@ -37,10 +37,10 @@ The following assumptions are made in order to conduct this work:
   a sufficiently long run of neighbouring bytes. Hence, running time is
   proportional to the number of bytes moved. Section~\ref{sec:limits} measures
   where this assumption stops holding.
-\item \emph{Shape known first.} The shape and the permutation are known before
+\item \emph{Offline planning.} The shape and the permutation are known before
   the data is, and they repeat from one call to the next, as they do in a
   training loop. Therefore, a plan may be computed once on the CPU and reused.
-\item \emph{Small rank, no unit axes.} The rank is small; in our experiments it
+\item \emph{Small rank and no unit axes.} The rank is small; in our experiments it
   ranges from \resRankLo{} to \resRankHi{}. Since an axis of size one can be
   moved anywhere without touching a byte, such axes are removed before
   planning, so every axis has a size of at least two.
@@ -51,7 +51,7 @@ The following assumptions are made in order to conduct this work:
 \subsection{Formal Mathematical Definition}
 \label{sec:formal}
 
-\paragraph*{Box swaps.}
+\paragraph*{Box Swaps.}
 Rather than moving axes one at a time, the proposed method moves groups of
 neighbouring axes, called \emph{boxes}. A \emph{box swap} exchanges two
 neighbouring boxes. If the axes are cut into a front part, a left box, a right
@@ -65,7 +65,7 @@ $p = \alpha C + \beta$, moves to
 \label{eq:tau}
 \end{equation}
 
-\paragraph*{The cost of one swap.}
+\paragraph*{Cost of a Single Swap.}
 Some cells of the matrix are already in their correct positions; for instance,
 a transpose never moves the diagonal of a square matrix. It is a known result
 from number theory that a transpose leaves exactly
@@ -81,7 +81,7 @@ No quantity in Equation~(\ref{eq:moved}) is measured. Under the bandwidth
 assumption, it also gives the predicted running time of the swap as a fraction
 of the running time of the copy.
 
-\paragraph*{The investigated problem.}
+\paragraph*{Problem Statement.}
 Given a tensor shape and a permutation $\pi$, the problem has two halves:
 \begin{enumerate}
 \item \emph{Planning:} find a sequence of $K$ box swaps that takes the original

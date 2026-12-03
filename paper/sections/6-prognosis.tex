@@ -9,7 +9,7 @@ from the perspective of algorithm analysis.
 
 \subsection{Milestones Not Completed}
 
-\paragraph*{Routing the cases we lose.}
+\paragraph*{Routing of Unfavourable Cases.}
 When no back group survives, our method is about $\hardSmallSlowdown\times$
 slower than the copy, and the published in-place methods are several times
 faster than ours (Section~\ref{sec:limits}). The same check on the shape that
@@ -17,7 +17,7 @@ predicts this situation could be used to route those cases to one of the
 published methods. However, this router has not been built yet, and we report
 the gap rather than hide it.
 
-\paragraph*{A planner for high rank.}
+\paragraph*{Planning at High Rank.}
 Algorithm~\ref{alg:plan} is exact, and Section~\ref{sec:complexity} shows
 that this exactness costs up to $r!$ vertices. The common cases need only one swap, so
 the search reaches the target almost immediately. Nevertheless, a hard
@@ -28,7 +28,7 @@ direction. Since the planning problem is closely related to an NP-hard
 problem, such a directed search would likely have to trade exactness for speed
 in some cases.
 
-\paragraph*{More hardware.}
+\paragraph*{Hardware Coverage.}
 Most of the timings in this report come from a single \resDevice{}.
 Table~\ref{tab:hw} repeats \hwCases{} cases on \hwGPUsPhrase{} from two
 generations. The main speedup is arithmetic, and Equation~(\ref{eq:moved})
@@ -38,7 +38,7 @@ additional GPUs would make them more reliable. In particular, on one of our
 GPUs, the RTX PRO workstation card, our lead in mean time rests on the other
 methods' slow cases, and a typical case there runs faster with another method.
 
-\paragraph*{Other element types.}
+\paragraph*{Additional Element Types.}
 Our kernels currently move \texttt{float32} values only
 (Section~\ref{sec:assumptions}). Although the model and the proofs do not depend on
 the element size, half-precision tensors, which are common in training, are not
@@ -46,7 +46,7 @@ yet supported.
 
 \subsection{Difficulties Encountered}
 
-\paragraph*{The competitors had to be rebuilt.}
+\paragraph*{Reconstruction of Competing Methods.}
 We compare against three published in-place methods, each of which had to be
 reconstructed from its paper. ITTPD alone required its four low-order
 transpositions, both of its index reorderings, its rule for choosing between
@@ -57,7 +57,7 @@ path about ten times slower than a plain copy on these shapes, which may be a
 property of our reconstruction rather than of the published method. If so, our
 lead over ITTPD is smaller than we report.
 
-\paragraph*{Memory budgets meet the allocator.}
+\paragraph*{Memory Budgets and Allocator Rounding.}
 ITTPD chooses its plan so that it fits within a memory budget. However,
 PyTorch's allocator rounds large requests up to its own block size. As a
 result, a buffer sized exactly to the budget was measured above it, and the
@@ -67,7 +67,7 @@ was fair. Even then, two shapes could not fit within the budget at all. These
 are of the kind that the ITTPD paper itself excludes, namely a large middle
 axis surrounded by very small axes.
 
-\paragraph*{Removing tuned constants.}
+\paragraph*{Removal of Tuned Constants.}
 An earlier version of this work relied on three quantities measured on a
 single GPU: a throughput knee, a routing cutoff, and an average bandwidth. Each
 of them tied the method to that particular GPU, and removing them required
@@ -76,7 +76,7 @@ and the knee became a question about the shape. The cutoff was eliminated
 entirely: the search now removes no edges and only rejects a finished route
 that is too long (Section~\ref{sec:planning}).
 
-\paragraph*{Measuring across machines.}
+\paragraph*{Cross-Platform Measurement.}
 Running the same cases on other GPUs involved different CPUs and operating
 systems, including an ARM machine on which the kernels compile on first use and
 on which the competitors' start-up time dominated the run. To address this, we
@@ -85,28 +85,28 @@ records the hardware before it measures anything (Section~\ref{sec:hw}).
 
 \subsection{What We Learned from the Algorithm Analysis Perspective}
 
-\paragraph*{Count the work exactly, not just its order.}
+\paragraph*{Exact Work Counts versus Asymptotic Order.}
 Both the copy and our method run in $\Theta(N)$ time, so asymptotic analysis
 cannot distinguish between them, whereas the exact count can.
 Equation~(\ref{eq:moved}) provides the constant in front of $N$, and that
 constant accounts for the entire speedup. On a machine bound by memory bandwidth, the
 constant is the result.
 
-\paragraph*{A lower bound tells you where to stop looking.}
+\paragraph*{The Role of Lower Bounds.}
 The analysis in Section~\ref{sec:complexity} showed that two swaps can never
 beat a single pass.
 This ended our search for better multi-swap routes as a means of beating the
 copy. The search still matters, but only in comparison with the other
 in-place methods.
 
-\paragraph*{Hardness explains a design choice.}
+\paragraph*{Computational Hardness and Design Choices.}
 At first, an exponential exact search appeared to be a shortcut that should be
 fixed. Once we saw that planning is closely related to Sorting by
 Transpositions, which is NP-hard, the choice became clear: exact search is
 appropriate when the rank is small, and an approximation is appropriate when
 it is not.
 
-\paragraph*{Worst case and typical case are different questions.}
+\paragraph*{Worst-Case versus Typical-Case Performance.}
 Across \hwGPUsPhrase{}, our mean in the medium and long classes was always the
 lowest, whereas our median often was not. The cost of our method depends only
 on the shape (Section~\ref{sec:complexity}), so it has no bad cases. In contrast, the
@@ -114,7 +114,7 @@ costs of the other methods also depend on whether their buffers fit, so some of
 their cases are very slow. Consequently, which method is ``faster'' depends on
 which of these two questions is being asked.
 
-\paragraph*{Parallelism comes from the structure, not the algorithm.}
+\paragraph*{Structural Sources of Parallelism.}
 Cycle following in two dimensions can only run as many threads as there are
 cycles. In more dimensions, the axes surrounding the swap supply the factors
 $D_{pre}$ and $D_{post}$, and, as Section~\ref{sec:complexity} shows, this
