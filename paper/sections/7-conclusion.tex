@@ -36,6 +36,13 @@ no quantity in the cost model was measured on a GPU. Moreover, on
 \hwGPUsPhrase{}, our mean and worst-case times were the lowest among the
 in-place methods in the medium and long classes.
 
+A scaling study shows that the running time of our method grows linearly with
+the tensor size, as that of \texttt{.contiguous()} does, while the planning
+cost grows with the rank but remains below \scPlanRankHi{}\,ms up to rank
+\scRankHi{}. On these prime-sized shapes, however, our method remains several
+times slower than \texttt{.contiguous()}, partly because their odd trailing
+runs prevent vectorized memory accesses.
+
 When these conditions fail, our method is the slowest of those we compared.
 This occurs when the permutation moves the innermost axis, in which case our
 method is about $\hardSmallSlowdown\times$ slower. We report this limitation
@@ -57,6 +64,9 @@ Several directions remain for future work:
 \item \emph{Kernels for short runs.} When $D_{post}$ is small, several
   cycles could be grouped per warp so that each cache line serves more than one
   value.
+\item \emph{Unaligned trailing runs.} A vectorized path for trailing runs that
+  are not a multiple of four would reduce the slowdown observed in
+  Section~\ref{sec:scaling}.
 \item \emph{Broader type and hardware support.} Half-precision kernels could be
   added, and Table~\ref{tab:hw} could be extended, which only requires running
   one script per machine.

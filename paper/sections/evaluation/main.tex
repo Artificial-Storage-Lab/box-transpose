@@ -157,6 +157,68 @@ median is the lowest on every GPU but one, the RTX PRO workstation card, where
 a typical case runs faster with ITTPD. In sum, our lead comes mostly from
 never being slow, rather than from being faster on a typical case.
 
+\input{sections/evaluation/fig-scaling}
+
+\subsubsection{Scaling with Tensor Size and Rank}
+\label{sec:scaling}
+
+This experiment examines how the running time of the proposed method changes
+with the tensor size and with the rank, in comparison with
+\texttt{.contiguous()}. Since our method is designed for permutations that
+leave the last axis in place, every permutation in this experiment reverses
+the leading axes and keeps the last axis where it is.
+
+\paragraph*{Shapes.}
+Both sweeps build their shapes from products of distinct primes. The size
+sweep fixes the rank at \scSizeRank{}, starts from the smallest such shape of
+\scSizeLo{} elements, and grows the tensor by multiplying its last dimension
+by successive primes, up to \scSizeHiB{}~billion elements. The rank sweep fixes
+the size at \scRankN{} elements, keeps a trailing axis of \scTrailing{} values,
+and partitions the remaining primes into ranks \scRankLo{} to \scRankHi{}. In
+this way, the size sweep changes only the number of elements, while the rank
+sweep changes only how the same elements are divided among the axes.
+
+\paragraph*{Measurement.}
+Each point in Figure~\ref{fig:scaling} is a single shape. For each shape, we
+create a \texttt{float32} tensor on the GPU, compute the expected result with
+\texttt{.contiguous()}, plan the permutation, and apply our method once to
+check that its result matches; this first application also serves as a
+warm-up. We then time each method \scRepeats{} times with CUDA events and
+report the median, and we time planning once on the CPU. The size sweep has
+\scSizePoints{} points and the rank sweep \scRankPoints{}, all measured on a
+\scDevice{}, and our method produced the correct result on every one.
+
+\paragraph*{Tensor size.}
+For large tensors, the running time of our method grows in proportion to that
+of \texttt{.contiguous()}, so the ratio between the two remains nearly
+constant at \scBigLo{}--\scBigHi{}$\times$. In other words, our method scales
+linearly with the tensor size, as the baseline does, but with a larger
+constant. For small tensors, the trailing run is also short, which places
+these shapes in the weak regime of Section~\ref{sec:limits}; their times vary
+irregularly with the cycle structure of each shape and should not be read as a
+size trend. Planning takes at most \scPlanSizeMax{}\,ms at every size, since it
+depends only on the rank and not on the data.
+
+\paragraph*{Tensor rank.}
+With the size fixed, our method is \scRankLoX{}--\scRankHiX{}$\times$ slower
+than \texttt{.contiguous()}. As the rank increases, the plan grows from
+\scSwapsLo{} to \scSwapsHi{} swaps, and the planning time grows from
+\scPlanRankLo{}\,ms to \scPlanRankHi{}\,ms, which is consistent with the
+exponential bound of Section~\ref{sec:complexity}. Since the plan is cached,
+this cost is paid only once per shape and permutation.
+
+\paragraph*{Why the gap is large here.}
+Our method is slower than the baseline on these shapes for two reasons. First,
+since every trailing run is a product of odd primes, it is never a multiple of
+four, and our kernel moves four values per memory access only when it is;
+otherwise, it falls back to one value per access. Second, most of these plans
+require more than one swap and therefore move more data than the baseline
+(Section~\ref{sec:complexity}). Neither reason fully accounts for the gap,
+however: even the single-swap plan at the lowest rank is slower than its byte
+count predicts. These block shapes lie outside the region in which the cost
+model applies, and the kernel does not reach the bandwidth of the copy on
+them; we have not yet isolated the cause.
+
 \subsubsection{Limitations}
 \label{sec:limits}
 
@@ -186,6 +248,13 @@ built such a router, and we report the gap rather than hide it.
 
 Rank~2 always falls into this group, since a plain matrix transpose has no
 back axes to leave untouched.
+
+\paragraph*{Unaligned Trailing Runs.}
+
+When the trailing run is not a multiple of four, the kernel cannot use
+vectorized memory accesses and moves one value per access instead
+(Section~\ref{sec:scaling}). This affects every shape whose trailing
+dimensions are products of odd primes.
 
 \paragraph*{Multi-Swap Plans.}
 
