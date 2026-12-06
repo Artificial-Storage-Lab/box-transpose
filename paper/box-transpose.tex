@@ -55,42 +55,37 @@
 \input{sections/0-title}
 
 \begin{abstract}
-\setlength{\parskip}{5pt}%
-\vspace{4pt}%
-Tensor axis reordering is free in PyTorch. However, reordering incurs an
-expensive in-place operation. This makes a complete copy of the tensor and so
-doubles the memory requirement. If the GPU is approaching full memory then this
-will fail.
-
-We introduce \emph{box transpose}, an in-place reordering. We decompose the
-reordering into adjacent axis swaps. Each such swap is a batched matrix
-transpose and we perform this by analysing the cycles. Only additional memory
-is required to store the starting point of each cycle.
-
-Although a copy must overwrite all tensor values, we avoid doing this by recognising those values
-that are already correctly ordered. Therefore, unlike a copy, box transpose
-does not necessarily reorder an entire tensor. Analysis of a single line of the
-tensor shape allows us to quantify how much reordering is done. This enables us
-to accurately (within around \modelErrIn\%) predict in advance how much faster
-box transpose is compared to \texttt{.contiguous()}, without even accessing
-data. On the GPU there is no empirical proportionality factor.
-
-We tested \resCases{} randomly selected multi-dimensional shapes (dimensions
-\resRankLo{}--\resRankHi{}) each of size 1024\,MB on a \resDevice{}. In the
-median case, box transpose used \resBoxAux{} additional bytes of memory.
-Compared to three previously published in-place reordering techniques, box
-transpose outperformed each of them in \resWinIttpd{}, \resWinGl{} and
-\resWinGv{} of \resCases{} cases. The median relative speed was between
-\methTabIttpdX{}$\times$ and \methTabGvX{}$\times$. Where the reordering only
-affects a large set of axes at the tensor end, we can analyse the tensor shape
-to identify when box transpose outperforms even a copy. We won all
-\gateCases{} such cases, being \gateMedianX{}$\times$ quicker in the median.
-However, if this set of axes is not sufficiently large then we are around
-\hardSmallSlowdown{}$\times$ slower than a copy and this can again be
-determined in advance via analysis of the tensor shape.
+Changing the order of a tensor's axes in PyTorch is free, but fixing the
+memory layout afterwards is not. The standard remedy, \texttt{.contiguous()},
+makes a full copy, which doubles peak memory, and on a GPU that is almost full
+the job fails at that point. This report presents \emph{box transpose}, a
+method that fixes the layout in place. A shortest-path search breaks the
+permutation into swaps of neighbouring groups of axes, and each swap is a
+batched matrix transpose that is carried out by following its cycles. The only
+auxiliary memory required is the list of positions at which the cycles start.
+Moreover, whereas \texttt{.contiguous()} must write every value, including those already in
+the right place, box transpose skips them. Hence, box transpose can move less
+than the whole tensor, which \texttt{.contiguous()} never can. The amount it moves follows
+from the shape through a single line of arithmetic, which predicts the speedup
+over \texttt{.contiguous()} before any data is touched and without any
+constant measured on a GPU; the prediction lies within about \modelErrIn\% of
+the measured time. Choosing the cheapest sequence of swaps is closely related
+to Sorting by Transpositions, a known NP-hard problem; we solve it exactly with
+Dijkstra's algorithm at the ranks that occur in practice, and we analyze the
+time and memory complexity of both the planner and the kernels. The method was evaluated on \resCases{} randomly drawn
+shapes at ranks \resRankLo{} to \resRankHi{}, each of \resTensorMB{}\,MB, on a
+\resDevice{}. Box transpose required \resBoxAux{} bytes of auxiliary memory in
+the median case. Against three published in-place methods, it was faster on
+\resWinIttpd{}, \resWinGl{} and \resWinGv{} of \resCases{} cases, by
+\methTabIttpdX{}$\times$ to \methTabGvX{}$\times$ in the median. When the
+permutation leaves a large group of axes at the back untouched, a check on the
+shape identifies the cases in which box transpose beats \texttt{.contiguous()} itself; it won
+all \gateCases{} of them, running \gateMedianX{}$\times$ faster in the median.
+When that group is too small, box transpose is about
+\hardSmallSlowdown{}$\times$ slower than \texttt{.contiguous()}, and the same check predicts
+this in advance. Finally, on \hwGPUsPhrase{}, its mean and worst-case times
+remain the lowest among the in-place methods when that group is large.
 \end{abstract}
-% Keep the abstract grouped at the top of column 1 when section 3 starts in column 2.
-\vfill
 
 \input{sections/1-introduction}
 \input{sections/2-problem}
